@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cognitive-guard.local/schemas/gate_decision_schema.json",
+  "title": "GateDecision",
+  "description": "Structured output required from the Cognitive Guard Gate Agent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "explicit_student_status",
+    "learning_context",
+    "task_intent",
+    "knowledge_state",
+    "is_learning_mode",
+    "mastery_level",
+    "intervention_level",
+    "should_guide",
+    "checkpoint_question",
+    "rationale",
+    "confidence",
+    "evidence"
+  ],
+  "properties": {
+    "explicit_student_status": {
+      "type": "string",
+      "enum": ["student", "non_student", "unknown"],
+      "description": "Only use explicit evidence. Never infer identity from topic difficulty."
+    },
+    "learning_context": {
+      "type": "string",
+      "enum": ["explicit", "inferred", "absent"]
+    },
+    "task_intent": {
+      "type": "string",
+      "enum": ["learning", "verification", "debugging", "creation", "information", "other"]
+    },
+    "knowledge_state": {
+      "type": "string",
+      "enum": ["mastered", "partial", "confused", "unknown"]
+    },
+    "is_learning_mode": { "type": "boolean" },
+    "mastery_level": { "type": "number", "minimum": 0, "maximum": 1 },
+    "intervention_level": {
+      "type": "string",
+      "enum": ["L0", "L1", "L2", "L3"]
+    },
+    "should_guide": { "type": "boolean" },
+    "checkpoint_question": { "type": "string" },
+    "rationale": { "type": "string" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "fallback_used": { "type": "boolean" }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Cognitive Guard",
+  "version": "0.1.0",
+  "description": "Phase 1 placeholder for the optional browser extension.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Cognitive Guard"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8000/*"]
+}

@@ -1,0 +1,32 @@
+# Secrets
+.env
+.env.local
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Runtime data
+data/state/*
+data/logs/*
+!data/state/.gitkeep
+!data/logs/.gitkeep
+eval/results/*.json
+eval/results/*.jsonl
+!eval/results/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# Node leftovers
+node_modules/

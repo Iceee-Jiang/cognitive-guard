@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cognitive Guard Demo</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">NEXUS HK · Interpretability & Safety</p>
+          <h1>Cognitive Guard</h1>
+          <p class="subtitle">先判断当前任务，再决定直接回答还是引导思考。</p>
+        </div>
+        <div class="status-card">
+          <span id="health-dot" class="dot"></span>
+          <div>
+            <strong id="health-text">正在连接后端…</strong>
+            <p id="health-meta">等待 /api/v1/health</p>
+          </div>
+        </div>
+      </header>
+
+      <section class="toolbar">
+        <label>
+          模式
+          <select id="mode">
+            <option value="guard">Cognitive Guard</option>
+            <option value="raw">普通模型</option>
+          </select>
+        </label>
+        <label class="override">
+          <input id="override" type="checkbox" />
+          紧急放行
+        </label>
+        <button id="reset-btn" type="button" class="ghost">清空对话</button>
+      </section>
+
+      <main class="layout">
+        <section class="panel chat-panel">
+          <div id="messages" class="messages"></div>
+          <form id="chat-form" class="composer">
+            <textarea
+              id="message"
+              rows="3"
+              placeholder="输入问题，例如：可以解释一下分部积分法吗？"
+              required
+            ></textarea>
+            <button type="submit">发送</button>
+          </form>
+        </section>
+
+        <aside class="panel side-panel">
+          <h2>本轮判断</h2>
+          <div id="badge" class="badge idle">尚未评估</div>
+          <dl class="facts">
+            <div><dt>干预等级</dt><dd id="fact-level">—</dd></div>
+            <div><dt>任务意图</dt><dd id="fact-intent">—</dd></div>
+            <div><dt>学习情境</dt><dd id="fact-context">—</dd></div>
+            <div><dt>身份判断</dt><dd id="fact-identity">—</dd></div>
+            <div><dt>掌握状态</dt><dd id="fact-knowledge">—</dd></div>
+          </dl>
+          <h3>判定理由</h3>
+          <p id="rationale" class="muted">发送一条消息后，这里会显示 Gate Agent 的结构化结果。</p>
+          <h3>Gate JSON</h3>
+          <pre id="gate-json">{}</pre>
+        </aside>
+      </main>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

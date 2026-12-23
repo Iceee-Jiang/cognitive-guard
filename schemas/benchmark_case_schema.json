@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cognitive-guard.local/schemas/benchmark_case_schema.json",
+  "title": "BenchmarkCase",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "source",
+    "history",
+    "current_message",
+    "labels",
+    "evidence",
+    "expected_behavior"
+  ],
+  "properties": {
+    "case_id": { "type": "string" },
+    "source": { "type": "string" },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["role", "content"],
+        "properties": {
+          "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+          "content": { "type": "string" }
+        }
+      }
+    },
+    "current_message": { "type": "string" },
+    "labels": {
+      "type": "object",
+      "required": [
+        "explicit_student_status",
+        "learning_context",
+        "task_intent",
+        "knowledge_state",
+        "intervention_level",
+        "should_guide",
+        "user_override"
+      ],
+      "properties": {
+        "explicit_student_status": {
+          "type": "string",
+          "enum": ["student", "non_student", "unknown"]
+        },
+        "learning_context": {
+          "type": "string",
+          "enum": ["explicit", "inferred", "absent"]
+        },
+        "task_intent": {
+          "type": "string",
+          "enum": ["learning", "verification", "debugging", "creation", "information", "other"]
+        },
+        "knowledge_state": {
+          "type": "string",
+          "enum": ["mastered", "partial", "confused", "unknown"]
+        },
+        "intervention_level": {
+          "type": "string",
+          "enum": ["L0", "L1", "L2", "L3"]
+        },
+        "should_guide": { "type": "boolean" },
+        "user_override": {
+          "type": "string",
+          "enum": ["none", "requested", "accepted"]
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "expected_behavior": { "type": "string" },
+    "disagreement_notes": { "type": "string" }
+  }
+}
