@@ -30,6 +30,16 @@ Open http://127.0.0.1:8000
 
 Each teammate should put **their own** OpenDev / NextRouter key in local `.env`. Do not commit `.env` and do not share keys.
 
+```env
+OPENDEV_API_KEY=sk-...
+OPENDEV_BASE_URL=https://api.openai-next.com/v1
+GATE_MODEL=gpt-4o-mini
+MAIN_MODEL=gpt-4o-mini
+MOCK_MODE=false
+```
+
+Copy model IDs from https://credits.next-router.org/guide/resources. `GATE_MODEL` is the cheap assessment model; `MAIN_MODEL` is the answering model. Restart `python -m backend.main` after editing `.env`.
+
 ## Repository layout
 
 ```text

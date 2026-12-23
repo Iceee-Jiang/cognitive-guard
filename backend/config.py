@@ -32,7 +32,7 @@ class Settings:
         self.base_url = _first_env(
             "OPENDEV_BASE_URL",
             "OPENAI_BASE_URL",
-            default="https://api.next-router.org/v1",
+            default="https://api.openai-next.com/v1",
         ).rstrip("/")
         self.gate_model = _first_env("GATE_MODEL", default="gpt-4o-mini")
         self.main_model = _first_env("MAIN_MODEL", default="gpt-4o-mini")
