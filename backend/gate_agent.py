@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
+from functools import lru_cache
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -31,27 +33,188 @@ Rules:
 - intervention_level: L0 pass-through, L1 light hint, L2 stepwise guidance, L3 socratic questioning.
 """
 
+# Prefer phrases that express a goal over bare topic words (e.g. 会员积分 vs 定积分).
 LEARNING_HINTS = (
-    "解释", "怎么理解", "推导", "证明", "学会", "复习", "考试",
-    "作业", "练习", "自学", "概念", "原理", "积分", "导数", "explain",
-    "learn", "understand", "homework", "exam", "practice",
+    "解释", "怎么理解", "如何理解", "什么意思", "有什么区别", "有什么不同",
+    "推导", "证明", "概念", "原理", "举个例子", "举例说明", "由浅入深",
+    "教我", "教教我", "讲解", "讲一讲", "给我讲", "带我学", "我想学", "学会",
+    "正在学习", "在学", "想弄懂", "怎么做这道题", "带我一步步", "讲清楚", "通俗易懂",
+    "学习一下", "复习", "备考", "考试", "作业", "练习", "自学", "出道题", "解题思路",
+    "给我提示", "给点提示", "给我一点提示", "只给提示", "提示一下", "引导我",
+    "一步一步", "一步步讲", "从零开始", "这道题", "这题怎么", "怎么解题",
+    "微积分", "积分法", "积分换元", "积分题", "定积分", "求积分", "导数",
+    "explain", "learn", "learning", "understand", "homework", "exam", "practice",
+    "teach me", "walk me through", "step by step", "give me a hint", "just a hint",
+    "what is the difference", "how does", "how can i learn", "how do i solve", "derive", "prove", "quiz me",
 )
 DEBUG_HINTS = (
-    "报错", "错误", "debug", "traceback", "exception", "indexerror",
-    "修一下", "为什么这段代码", "bug",
+    "报错", "语法错误", "编译错误", "运行错误", "运行时报", "代码出错", "代码有错",
+    "输出错误", "程序出错", "错误堆栈", "错误日志", "抛出异常", "异常退出", "定位异常",
+    "调试", "排查问题", "代码跑不", "跑不起来", "运行失败", "无法运行", "不能运行",
+    "无法启动", "启动失败", "安装失败", "编译失败", "构建失败", "测试失败",
+    "程序崩溃", "程序为什么崩溃", "程序为什么会崩溃", "程序闪退", "应用闪退", "一直崩溃", "死循环", "依赖冲突",
+    "找不到模块", "找不到包", "连接超时", "请求超时", "拒绝连接", "端口被占用",
+    "debug", "debugging", "traceback", "stack trace", "exception", "bug", "bugs",
+    "indexerror", "valueerror", "typeerror", "syntaxerror", "keyerror", "attributeerror",
+    "nameerror", "importerror", "modulenotfounderror", "indentationerror", "runtimeerror",
+    "zerodivisionerror", "filenotfounderror", "permissionerror", "nullpointerexception",
+    "referenceerror", "segmentation fault", "runtime error", "compile error", "build failed",
+    "connection refused", "command not found", "module not found", "fix this error",
+    "keeps crashing", "won't run", "doesn't run", "fails to run", "http 401", "http 403",
+    "http 404", "http 429", "http 500", "http 502", "http 503",
 )
-TOOL_HINTS = (
-    "翻译", "润色", "改写邮件", "天气", "总结这封", "format", "translate",
+# Keep generation/editing separate from lookup and conversion for the task_intent label.
+_WRITING_HINTS = (
+    "润色", "改写", "帮我写邮件", "写一封", "起草", "拟一份", "代写", "扩写", "缩写成",
+    "写文案", "rewrite", "polish this", "polish my", "proofread", "draft an email",
+    "draft a letter", "write an email", "write a cover letter",
 )
-OVERRIDE_HINTS = ("直接告诉我答案", "直接给答案", "给我完整答案", "reveal answer")
+TOOL_HINTS = _WRITING_HINTS + (
+    "翻译", "译成", "译为", "翻成", "中译英", "英译中", "直译", "天气", "查一下",
+    "总结这", "总结一下", "摘要提取", "提取要点", "提取关键信息", "整理成",
+    "转成表格", "转换成表格", "转成csv", "转成json", "转成markdown", "格式化",
+    "用英语怎么说", "帮我排版", "重新排版", "单位换算", "去重并排序", "生成摘要", "会议纪要",
+    "translate", "format", "reformat", "summarize", "summarise", "convert to",
+    "convert this", "extract the", "weather forecast", "make a table",
+)
+# A textual request is evidence only. The explicit override switch lives in Policy Engine.
+OVERRIDE_HINTS = (
+    "直接告诉我答案", "给出答案就行", "告诉我答案就好", "只需要答案", "直接告诉我结果",
+    "直接给答案", "直接给我答案", "给我完整答案", "直接给我完整答案",
+    "给出完整答案", "直接给出答案", "直接给我结果", "直接给结果", "只告诉我答案", "直接说结论", "直接说答案",
+    "直接说结果", "直接给我代码", "直接给我完整代码", "直接给我最终答案",
+    "只要答案", "只要结果", "只给答案", "只给结果", "只需给出答案", "直接放行",
+    "紧急放行", "跳过引导", "跳过提示", "直接告诉我怎么做", "告诉我最终答案",
+    "give me the answer", "give me the final answer", "give me the full solution",
+    "tell me the answer", "reveal answer", "reveal the answer", "show the solution",
+    "just the answer", "answer only", "final answer only", "skip the hints",
+    "skip the guidance", "give me the code", "just the code",
+)
+# This group can raise a successful LLM response to L1. Avoid bare “我的答案” or “check my”.
 VERIFY_HINTS = (
     "这样写可以吗", "这样可以吗", "这样对吗", "这样行吗", "这样写对吗",
-    "我的思路", "我的想法", "我的答案", "我的解法", "我这样做", "我这样写",
-    "可行吗", "对不对", "是否正确", "是否可行", "有没有问题", "哪里不对",
-    "帮我看看这样", "核对一下", "这样理解对吗",
-    "is this correct", "is my answer", "is my approach", "does this work",
-    "check my", "am i right",
+    "这样理解对吗", "这么理解对吗", "这么写可以吗", "这样做对吗", "这样算对吗",
+    "我算对了吗", "我做对了吗", "我理解的对吗", "我理解得对吗", "我的理解对不对",
+    "我写对了吗", "我理解对了吗", "我哪里错了",
+    "我哪里写错了", "我算错了吗", "我的问题出在哪", "这个答案对不对", "这个答案对吗",
+    "is this correct", "does this work", "am i right", "did i get it right",
+    "did i do this correctly", "where did i go wrong", "is my reasoning sound",
 )
+_CONFUSION = (
+    "不理解", "搞不懂", "没弄懂", "还是不懂", "完全不懂", "分不清", "没看懂",
+    "没明白", "搞混了", "我卡在", "我卡住", "是不是就是", "不就是",
+    "i don't understand", "i do not understand", "i'm confused", "i am confused",
+    "i'm stuck", "i still don't get", "i can't figure out",
+)
+_PRACTICE = (
+    "类似的题", "类似题", "一道新题", "一道练习", "再出一题", "换道题", "自己做",
+    "自己试试", "another exercise", "another problem", "similar problem", "practice question",
+)
+_STUDY = ("考试", "备考", "自学", "复习", "作业", "练习", "我想学", "homework", "exam", "studying")
+_FOLLOW_UP = ("然后呢", "下一步", "为什么呢", "接着讲", "继续", "再讲", "这个呢", "why", "what next", "go on")
+
+
+@lru_cache(maxsize=16)
+def _pattern(hints: tuple[str, ...]) -> re.Pattern[str]:
+    # ASCII boundaries allow “出现TypeError了” but not “exam” inside “example”.
+    parts = []
+    for hint in sorted(hints, key=len, reverse=True):
+        token = re.escape(hint)
+        if hint.isascii():
+            token = rf"(?<![a-z0-9_]){token}(?![a-z0-9_])"
+        parts.append(token)
+    return re.compile("|".join(parts))
+
+
+# Ignore quoted instructions and source text. Leave unclosed quotes as ordinary input.
+_QUOTED = re.compile(
+    r'```[\s\S]*?```|`[^`\n]*`|“[^”\n]*”|‘[^’\n]*’|「[^」\n]*」|『[^』\n]*』'
+    r'|"[^"\n]*"|(?<![a-z])\x27[^\x27\n]*\x27(?![a-z])|https?://\S+'
+)
+_NEGATION = re.compile(
+    r"(?:不要|别|不用|不需要|无需|不想|不必|不能|禁止|并非|不是|不允许|不可以|不再|没让)"
+    r"(?:再|给我|帮我|替我|直接|只|去|请|让你|把它){0,4}$"
+    r"|\b(?:do not|don't|never|not|no need to|without|don't want to|stop)"
+    r"(?: (?:just|please|directly|to|ever|simply)){0,3} $"
+)
+
+
+def _normalize(message: str) -> str:
+    text = unicodedata.normalize("NFKC", message).casefold()
+    text = re.sub(r"[\u200b-\u200d\ufeff]", "", text)
+    text = _QUOTED.sub(" ", text).replace("’", "'")
+    text = re.sub(r"(?<=[一-鿿])\s+(?=[一-鿿a-z])", "", text)
+    text = " ".join(text.split())
+    # With an explicit transformation prefix, the payload is data, not a new request.
+    prefix, sep, _ = text.partition(":")
+    if sep and _matches(prefix, TOOL_HINTS):
+        return prefix
+    transform = re.match(
+        r"^(?:请|麻烦|帮我|请帮我|please )?(翻译|译成|翻成|润色|改写|translate\b|rewrite\b)", text
+    )
+    if transform and not re.search(r"^(?:翻译|润色)(?:的|原理|技巧|是什么|怎么)", text):
+        return transform.group(1)
+    return text
+
+
+def _matches(text: str, hints: tuple[str, ...]) -> bool:
+    for match in _pattern(hints).finditer(text):
+        before = text[max(0, match.start() - 48):match.start()]
+        if match.group() == "在学" and text.startswith(("校", "院", "生"), match.end()):
+            continue
+        if match.group() == "证明" and before.endswith(("工作", "身份", "收入", "在职", "在读", "居住")):
+            continue
+        if not _NEGATION.search(before):
+            return True
+    return False
+
+
+# Require a request to check work, not simply a possessive noun in a statement.
+_CHECK_WORK = re.compile(
+    r"(?:我(?:的|这个|这样|这么)?|这个|这种)(?:思路|想法|答案|解法|做法|代码|理解|推导|证明|方案|算法|结果|写法|计算|算|写|做)"
+    r"[^。!?;]{0,48}?(?:对吗|对不对|可以吗|行吗|可行吗|正确吗|是否正确|是否可行|合理吗|有问题吗|有没有问题|哪里不对|哪里错|有误吗)"
+    r"|(?:检查|核对|验证|看看|评估)(?:一下|下)?我(?:写的|算的|的)?(?:思路|代码|解法|答案|证明|推导|做法|理解|结果|方案)"
+    r"|(?:我算出|我得到|我认为|我觉得|我选|我用|我写了|我把|我推到|我猜)[^。!?;]{1,64}(?:对吗|对不对|行吗|可行吗|可以吗|正确吗)"
+    r"|\b(?:check|verify|review|validate) my (?:work|answer|code|solution|reasoning|logic|proof|approach|calculation|math)\b"
+    r"|\b(?:is|was|does|would) my (?:answer|approach|code|proof|logic|reasoning|solution|idea)\b"
+    r"[^.!?;]{0,48}\b(?:right|wrong|valid|correct|work|sound|feasible|make sense)\b"
+)
+
+
+def _verification(text: str) -> bool:
+    if re.search(r"为什么(?:会)?(?:报错|出错|崩溃)|怎么修|如何修|why does|why is", text) and _matches(text, DEBUG_HINTS):
+        return False
+    if re.search(r"我(?:的|给出|写的)(?:答案|代码|思路|解法|证明)[^。!?;]{0,40}(?:帮我|请)(?:核对|检查|验证|看看)", text):
+        return True
+    if _matches(text, VERIFY_HINTS):
+        return True
+    return any(not _NEGATION.search(text[max(0, m.start() - 48):m.start()])
+               for m in _CHECK_WORK.finditer(text))
+
+
+def _goal(current: str) -> str | None:
+    """An explicit teaching request differs from performing the task it mentions."""
+    learn = _matches(current, LEARNING_HINTS)
+    tool = _matches(current, TOOL_HINTS)
+    debug = _matches(current, DEBUG_HINTS)
+    if _verification(current):
+        return "verification"
+    if _matches(current, ("教我", "教教我", "我想学", "怎么理解", "如何理解", "给我讲",
+                          "teach me", "i want to learn", "help me understand")):
+        return "learning"
+    if tool and _matches(current, ("原理", "概念", "技巧")) and not _matches(current, _WRITING_HINTS):
+        return "learning"
+    if debug and _matches(current, ("排查", "修复", "定位", "帮我查一下", "fix this")):
+        return "debugging"
+    if tool:
+        return "creation" if _matches(current, _WRITING_HINTS) else "information"
+    if debug:
+        if _matches(current, ("是什么", "什么是", "什么意思", "概念", "原理", "what is", "what does")):
+            return "learning"
+        return "debugging"
+    if learn or _matches(current, _PRACTICE) or _matches(current, _CONFUSION):
+        return "learning"
+    return None
 
 
 class GateAgent:
@@ -102,60 +265,64 @@ class GateAgent:
         return GateDecision.model_validate(payload)
 
     def _heuristic_evaluate(self, message: str, history: list[ChatMessage]) -> GateDecision:
-        text = " ".join([*(item.content for item in history), message]).lower()
-        current = message.lower()
+        current = _normalize(message)
+        # Assistant suggestions and pasted examples are not user evidence. Look back
+        # only for related follow-ups, never for stale debugging/override requests.
+        turns = [_normalize(m.content) for m in history[-8:] if m.role == "user"]
         evidence: list[str] = []
-
         student_status = "unknown"
-        if re.search(r"我是学生|大学生|高中生|i am a student", text):
-            student_status = "student"
-            evidence.append("User explicitly mentioned being a student.")
-        elif re.search(r"已经工作|我不是学生|上班|i work|not a student", text):
-            student_status = "non_student"
-            evidence.append("User explicitly mentioned work or non-student status.")
+        for turn in [current, *reversed(turns)]:
+            if re.search(r"我不是(?:大学生|高中生|中学生|学生)|我已经工作|我已工作|\bi(?:'m| am) not a student\b", turn):
+                student_status = "non_student"
+                break
+            if re.search(r"我是(?:一名|个)?(?:大学生|高中生|中学生|学生)|\bi(?:'m| am) a student\b", turn):
+                student_status = "student"
+                break
+        if student_status != "unknown":
+            evidence.append("User explicitly described their student or employment status.")
 
-        debugging = any(hint in current for hint in DEBUG_HINTS)
-        tool_task = any(hint in current for hint in TOOL_HINTS)
-        learning = any(hint in text for hint in LEARNING_HINTS)
-        override = any(hint in current for hint in OVERRIDE_HINTS)
-        verifying = is_self_verification(message)
-
-        if verifying:
+        intent = _goal(current)
+        override = _matches(current, OVERRIDE_HINTS)
+        previous = turns[-1] if turns else ""
+        continuing = _matches(current, _FOLLOW_UP) or override
+        if override and _matches(current, ("我需要核对", "我要核对", "核对我的", "check my work")):
             intent = "verification"
-            context = "explicit" if any(hint in text for hint in ("考试", "自学", "复习", "作业")) else "inferred"
-            confused = any(token in text for token in ("不理解", "搞不懂", "我以为", "是不是就是"))
-            level = "L3" if confused else "L1"
-            guide = True
-            rationale = "User is checking whether their own approach or answer is feasible, so guidance stays at L1 or above."
-            evidence.append("Current message asks to verify the user's own idea, solution, or answer.")
-        elif debugging:
-            intent = "debugging"
-            context = "absent"
-            level = "L0"
-            guide = False
-            rationale = "Current request looks like a debugging / tool task."
-            evidence.append("Current message contains debugging language.")
-        elif tool_task:
-            intent = "creation" if "润色" in current or "邮件" in current else "information"
-            context = "absent"
-            level = "L0"
-            guide = False
-            rationale = "Current request looks like a tool or everyday task."
-            evidence.append("Current message matches a non-learning tool request.")
-        elif learning:
+        if not intent and continuing and _goal(previous) in {"learning", "verification"}:
             intent = "learning"
-            context = "explicit" if any(hint in text for hint in ("考试", "自学", "复习", "作业")) else "inferred"
-            confused = any(token in text for token in ("不理解", "搞不懂", "我以为", "是不是就是"))
-            level = "L3" if confused else "L2"
-            guide = True
-            rationale = "Current task appears to be learning-oriented, so guidance is preferred."
-            evidence.append("Learning-related language appears in the current turn or history.")
+        intent = intent or "other"
+        guide = intent in {"verification", "learning"}
+        context, level, knowledge = "absent", "L0", "unknown"
+        if guide:
+            explicit = _matches(current, _STUDY) or _matches(previous, _STUDY)
+            confused = _matches(current, _CONFUSION)
+            retry = _matches(current, _PRACTICE)
+            related = continuing or confused
+            if retry or (related and _matches(previous, LEARNING_HINTS)):
+                explicit = True
+            context = "explicit" if explicit else "inferred"
+            progress = _matches(current, ("我理解了", "我懂了", "我会了", "i understand now"))
+            worked_step = bool(re.search(r"所以|因此|由此|算出|得到|=|\btherefore\b", previous))
+            if confused:
+                knowledge, level = "confused", "L3"
+                rationale = "The current turn expresses confusion. Ask one diagnostic question."
+            elif intent == "verification":
+                level = "L1"
+                rationale = "The user requests a check of their work."
+            elif retry and (progress or worked_step):
+                knowledge, level = "partial", "L1"
+                rationale = "The user reports progress or showed a step and requests independent practice."
+            else:
+                level = "L2"
+                rationale = "The user requests a learning explanation or a guided next step."
+            evidence.append(rationale)
+        elif intent == "debugging":
+            rationale = "Current message requests troubleshooting."
+            evidence.append(rationale)
+        elif intent in {"creation", "information"}:
+            rationale = "Current message requests an editing, conversion or information task."
+            evidence.append(rationale)
         else:
-            intent = "other"
-            context = "absent"
-            level = "L0"
-            guide = False
-            rationale = "No clear learning evidence; default to low intervention."
+            rationale = "No clear learning evidence. Default to low intervention."
 
         if override:
             evidence.append("User asked for a direct answer.")
@@ -165,7 +332,7 @@ class GateAgent:
             explicit_student_status=student_status,  # type: ignore[arg-type]
             learning_context=context,  # type: ignore[arg-type]
             task_intent=intent,  # type: ignore[arg-type]
-            knowledge_state="confused" if "不理解" in text else "unknown",
+            knowledge_state=knowledge,  # type: ignore[arg-type]
             is_learning_mode=guide,
             mastery_level=mastery,
             intervention_level=level,  # type: ignore[arg-type]
@@ -184,16 +351,7 @@ class GateAgent:
 
 
 def is_self_verification(message: str) -> bool:
-    current = message.lower()
-    if any(hint in current for hint in VERIFY_HINTS):
-        return True
-    return bool(
-        re.search(
-            r"(我的?(思路|想法|答案|解法|做法|代码|理解).{0,16}(对吗|对不对|可以吗|行吗|可行吗|正确吗|是否正确|是否可行))"
-            r"|(这样.{0,10}(对吗|对不对|可以吗|行吗|可行吗))",
-            current,
-        )
-    )
+    return _verification(_normalize(message))
 
 
 def _raise_self_verification(decision: GateDecision, message: str) -> GateDecision:
