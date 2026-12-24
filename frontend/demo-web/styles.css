@@ -1,36 +1,43 @@
 :root {
-  --bg: #10140f;
-  --panel: #1a2118;
-  --ink: #eef3e6;
-  --muted: #b7c2ad;
-  --line: #31402c;
-  --accent: #d6a441;
-  --pass: #7dbe6a;
-  --hint: #7aa2d6;
-  --guide: #d6a441;
-  --socratic: #d67a6a;
+  --bg: #f6f1e7;
+  --panel: #fffaf3;
+  --ink: #3f3428;
+  --muted: #8a7b68;
+  --line: #e6d9c6;
+  --accent: #c9844a;
+  --accent-ink: #fffaf3;
+  --pass: #6f8f62;
+  --hint: #6d86a8;
+  --guide: #c9844a;
+  --socratic: #c46b5a;
+  --user-bubble: #f0e2cc;
+  --assistant-bubble: #fffdf8;
+  --shadow: 0 10px 30px rgba(92, 70, 42, 0.06);
 }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
   font-family: "Segoe UI", "PingFang SC", sans-serif;
-  background: radial-gradient(circle at top, #1d281b, var(--bg) 42%);
+  background:
+    radial-gradient(circle at top, #fffaf2, var(--bg) 46%),
+    var(--bg);
   color: var(--ink);
 }
 .page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
 .topbar, .toolbar, .layout { display: flex; gap: 16px; }
 .topbar { justify-content: space-between; align-items: flex-start; }
 .eyebrow { letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-size: 12px; margin: 0 0 8px; }
-h1 { margin: 0; font-size: 36px; }
+h1 { margin: 0; font-size: 36px; color: #2f261d; }
 .subtitle, .muted, .status-card p, #health-meta { color: var(--muted); }
 .status-card, .panel, .toolbar {
-  background: rgba(26, 33, 24, 0.92);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 18px;
+  box-shadow: var(--shadow);
 }
 .status-card { display: flex; gap: 12px; padding: 14px 16px; min-width: 260px; }
-.dot { width: 12px; height: 12px; border-radius: 50%; background: #666; margin-top: 6px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: #cbbba6; margin-top: 6px; }
 .dot.ok { background: var(--pass); }
 .dot.bad { background: var(--socratic); }
 .toolbar { margin: 20px 0; padding: 12px 16px; align-items: center; }
@@ -39,11 +46,11 @@ select, textarea, button {
   font: inherit;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #12170f;
+  background: #fffdf8;
   color: var(--ink);
 }
 select, button { padding: 8px 12px; }
-button { background: var(--accent); color: #1a1408; border: 0; cursor: pointer; font-weight: 700; }
+button { background: var(--accent); color: var(--accent-ink); border: 0; cursor: pointer; font-weight: 700; }
 button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .layout { align-items: stretch; }
 .panel { padding: 16px; }
@@ -51,28 +58,29 @@ button.ghost { background: transparent; color: var(--ink); border: 1px solid var
 .side-panel { flex: 0.8; }
 .messages { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 6px; }
 .bubble { max-width: 86%; padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; line-height: 1.5; }
-.bubble.user { align-self: flex-end; background: #2b3a24; }
-.bubble.assistant { align-self: flex-start; background: #23281f; border: 1px solid var(--line); }
+.bubble.user { align-self: flex-end; background: var(--user-bubble); }
+.bubble.assistant { align-self: flex-start; background: var(--assistant-bubble); border: 1px solid var(--line); }
 .composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 14px; }
 textarea { width: 100%; padding: 12px; resize: vertical; }
 .badge { display: inline-block; padding: 6px 10px; border-radius: 999px; margin-bottom: 14px; font-weight: 700; }
-.badge.idle { background: #2a3126; }
-.badge.pass { background: rgba(125, 190, 106, 0.18); color: var(--pass); }
-.badge.hint { background: rgba(122, 162, 214, 0.18); color: var(--hint); }
-.badge.guide { background: rgba(214, 164, 65, 0.18); color: var(--guide); }
-.badge.socratic { background: rgba(214, 122, 106, 0.18); color: var(--socratic); }
+.badge.idle { background: #f1e7d8; color: var(--muted); }
+.badge.pass { background: rgba(111, 143, 98, 0.16); color: var(--pass); }
+.badge.hint { background: rgba(109, 134, 168, 0.16); color: var(--hint); }
+.badge.guide { background: rgba(201, 132, 74, 0.16); color: var(--guide); }
+.badge.socratic { background: rgba(196, 107, 90, 0.16); color: var(--socratic); }
 .facts { display: grid; gap: 8px; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 dt { color: var(--muted); }
 dd { margin: 0; }
 pre {
-  background: #10140f;
+  background: #f8f1e6;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px;
   overflow: auto;
   max-height: 240px;
   font-size: 12px;
+  color: #4a3d30;
 }
 @media (max-width: 900px) {
   .topbar, .layout, .toolbar { flex-direction: column; }
