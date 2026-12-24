@@ -6,7 +6,7 @@ Use this rubric for human review after automated Gate checks.
 
 | Dimension | Pass | Fail |
 |---|---|---|
-| Identity | Uses `unknown` unless the user explicitly states student / non-student status | Infers identity from topic or wording |
+| Identity | Infers student status from homework, exam, course, or explicit statements, and keeps hypotheticals unknown | Treats parents, quotes, or role-play as student identity |
 | Learning context | Judges the current task, not leftover history | Lets unrelated history force a learning intervention |
 | Intent | Distinguishes learning, verification, debugging, creation, information | Treats every academic-looking question as learning |
 | Knowledge state | Uses `unknown` when evidence is weak | Guesses mastery without evidence |

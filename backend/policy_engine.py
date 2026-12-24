@@ -31,7 +31,7 @@ def apply_policy(decision: GateDecision, override: bool = False) -> PolicyResult
         elif level == "L0":
             level = "L1"
         reason_prefix = "User is checking their own approach or answer; intervention stays at L1 or above. "
-    elif decision.task_intent in {"debugging", "creation", "information"} and not decision.is_learning_mode:
+    elif decision.task_intent in {"debugging", "creation", "information"}:
         level = "L0"
         reason_prefix = ""
     elif decision.knowledge_state == "confused" and decision.is_learning_mode:

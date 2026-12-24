@@ -23,7 +23,13 @@
     "explicit_student_status": {
       "type": "string",
       "enum": ["student", "non_student", "unknown"],
-      "description": "Only use explicit evidence. Never infer identity from topic difficulty."
+      "description": "Student identity may be inferred from conversation cues. Hypotheticals and third-party reports are not identity."
+    },
+    "student_probability": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Estimated chance the user is a student. Above 0.8, learning assessment is more aggressive."
     },
     "learning_context": {
       "type": "string",

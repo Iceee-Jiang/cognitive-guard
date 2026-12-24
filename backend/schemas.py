@@ -26,6 +26,7 @@ class ChatMessage(BaseModel):
 
 class GateDecision(BaseModel):
     explicit_student_status: StudentStatus = "unknown"
+    student_probability: float = Field(default=0.4, ge=0.0, le=1.0)
     learning_context: LearningContext = "absent"
     task_intent: TaskIntent = "other"
     knowledge_state: KnowledgeState = "unknown"

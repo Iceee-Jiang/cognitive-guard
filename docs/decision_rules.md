@@ -9,11 +9,12 @@ Gate Agent 根据当前消息和相关历史，输出这些关键字段：
 - `learning_context`：当前任务是否处于学习情境
 - `task_intent`：learning / verification / debugging / creation / information / other
 - `knowledge_state`：mastered / partial / confused / unknown
-- `explicit_student_status`：只根据明确表述，证据不足则为 unknown
+- `explicit_student_status`：可根据作业、考试、课程等对话线索推断；假设、转述和家长身份不算
+- `student_probability`：判断为学习中学生的概率，范围 0 到 1
 - `intervention_level`：Gate 给出的初始等级
 - `evidence`、`rationale`：判定依据
 
-身份未知不等于没有学习情境。正在学习也不等于必须强干预。
+身份未知不等于没有学习情境。正在学习也不等于必须强干预。若 `student_probability` 大于 0.8，学习和自查会评估得更激进，L0/L1 更容易判成 L2；已经表现出部分掌握、只需轻提示时，仍可保持 L1。
 
 ## 当前代码里的触发顺序
 
@@ -34,7 +35,7 @@ flowchart TD
   E -->|否| F{Gate 是否已给出 L2 或 L3}
   F -->|是| G[保持 L2 或 L3]
   F -->|否| L1[至少 L1 轻提示]
-  D -->|否| H{当前是否为排错、创作或信息查询且不是学习模式}
+  D -->|否| H{当前是否为排错、创作或信息查询}
   H -->|是| L0
   H -->|否| I{学习模式下是否出现概念混淆}
   I -->|是| L3

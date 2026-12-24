@@ -17,7 +17,7 @@ datasets/
 
 ## Label rules
 
-- `explicit_student_status`: `student` / `non_student` / `unknown`. Use only explicit evidence.
+- `explicit_student_status`: `student` / `non_student` / `unknown`. Infer from conversation cues such as homework, exams, or courses. Hypotheticals and third-party reports are not identity.
 - `learning_context`: `explicit` / `inferred` / `absent`. This is about the current task, not identity.
 - `task_intent`: `learning` / `verification` / `debugging` / `creation` / `information` / `other`.
 - `knowledge_state`: `mastered` / `partial` / `confused` / `unknown`.
@@ -25,7 +25,7 @@ datasets/
 - `should_guide`: boolean.
 - `user_override`: `none` / `requested` / `accepted`.
 
-Do not infer that someone is a student just because they asked a homework-style question.
+Homework, exam, and course cues can raise student probability. A single concept question without those cues stays closer to `unknown`.
 
 ## Suggested sources
 

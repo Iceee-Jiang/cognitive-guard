@@ -105,7 +105,10 @@ function renderDecision(data) {
   document.getElementById("fact-level").textContent = policy.intervention_level;
   document.getElementById("fact-intent").textContent = gate.task_intent;
   document.getElementById("fact-context").textContent = gate.learning_context;
-  document.getElementById("fact-identity").textContent = gate.explicit_student_status;
+  const studentProb = Number(gate.student_probability);
+  document.getElementById("fact-identity").textContent = Number.isFinite(studentProb)
+    ? `${gate.explicit_student_status} · ${Math.round(studentProb * 100)}%`
+    : gate.explicit_student_status;
   document.getElementById("fact-knowledge").textContent = gate.knowledge_state;
   document.getElementById("rationale").textContent = policy.policy_reason || gate.rationale;
   document.getElementById("gate-json").textContent = JSON.stringify(gate, null, 2);
