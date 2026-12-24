@@ -35,7 +35,7 @@ class Settings:
             default="https://api.openai-next.com/v1",
         ).rstrip("/")
         self.gate_model = _first_env("GATE_MODEL", default="gpt-4o-mini")
-        self.main_model = _first_env("MAIN_MODEL", default="gpt-4o-mini")
+        self.main_model = _first_env("MAIN_MODEL", default="gpt-5.4")
         self.image_model = _first_env("IMAGE_MODEL", default="gpt-image-2")
         self.host = _first_env("APP_HOST", default="127.0.0.1")
         self.port = int(_first_env("APP_PORT", default="8000"))

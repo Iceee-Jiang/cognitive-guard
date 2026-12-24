@@ -38,7 +38,7 @@ Each teammate should put **their own** OpenDev / NextRouter key in local `.env`.
 OPENDEV_API_KEY=sk-...
 OPENDEV_BASE_URL=https://api.openai-next.com/v1
 GATE_MODEL=gpt-4o-mini
-MAIN_MODEL=gpt-4o-mini
+MAIN_MODEL=gpt-5.4
 MOCK_MODE=false
 ```
 
