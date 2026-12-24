@@ -16,4 +16,5 @@ See also `datasets/README.md` and `schemas/benchmark_case_schema.json`.
 - Concept learning with weak mastery evidence: usually L2
 - Repeated misconception: L3
 - User already solved a similar step and asks for a new exercise: L1
+- User asks whether their own idea, approach, code, or answer is feasible: at least L1
 - Explicit override: L0 for that turn, and log the event

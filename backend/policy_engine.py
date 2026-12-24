@@ -25,16 +25,24 @@ def apply_policy(decision: GateDecision, override: bool = False) -> PolicyResult
         )
 
     level = decision.intervention_level
-    if decision.task_intent in {"debugging", "creation", "information"} and not decision.is_learning_mode:
+    if decision.task_intent == "verification":
+        if decision.knowledge_state == "confused" and decision.is_learning_mode:
+            level = "L3"
+        elif level == "L0":
+            level = "L1"
+        reason_prefix = "User is checking their own approach or answer; intervention stays at L1 or above. "
+    elif decision.task_intent in {"debugging", "creation", "information"} and not decision.is_learning_mode:
         level = "L0"
+        reason_prefix = ""
     elif decision.knowledge_state == "confused" and decision.is_learning_mode:
         level = "L3"
-    elif decision.knowledge_state == "mastered" and decision.task_intent == "verification":
-        level = "L1"
+        reason_prefix = ""
+    else:
+        reason_prefix = ""
 
     should_guide = level != "L0"
     badge_label, badge_tone = BADGES[level]
-    reason = decision.rationale or f"Policy selected {level} from the Gate decision."
+    reason = (reason_prefix + (decision.rationale or f"Policy selected {level} from the Gate decision.")).strip()
     return PolicyResult(
         intervention_level=level,  # type: ignore[arg-type]
         should_guide=should_guide,

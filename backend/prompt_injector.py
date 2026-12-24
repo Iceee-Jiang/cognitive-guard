@@ -14,8 +14,8 @@ TEMPLATES = {
         "This turn is a pass-through task; do not add teaching constraints."
     ),
     "L1": (
-        "Give a concise answer, then add one key hint or check question. "
-        "Keep the help efficient."
+        "Give a concise response and one key hint or check question. "
+        "Keep the help efficient. Do not dump a full rewritten solution."
     ),
     "L2": (
         "Do not reveal the full final answer immediately. "
@@ -31,6 +31,17 @@ TEMPLATES = {
 
 def build_instruction(decision: GateDecision, policy: PolicyResult) -> str:
     base = TEMPLATES[policy.intervention_level]
+    if decision.task_intent == "verification" and policy.intervention_level != "L0":
+        base = (
+            "The user is checking whether their own idea, approach, code, or answer is feasible. "
+            "Do not replace their work with a complete solution. "
+            "Say whether the direction can work, point out the most important issue or confirm the key step, "
+            "and leave the next correction for the user."
+        )
+        if policy.intervention_level == "L3":
+            base += " Ask one diagnostic question about the current gap before giving more help."
+        elif policy.intervention_level == "L2":
+            base += " Give only the next useful check, not the full corrected answer."
     checkpoint = decision.checkpoint_question.strip()
     extra = f" Suggested checkpoint question: {checkpoint}" if checkpoint and policy.should_guide else ""
     return (
