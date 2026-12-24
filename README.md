@@ -1,8 +1,12 @@
 # Cognitive Guard
 
-Cognitive Guard sits between a user and a main LLM. It first judges the current task and learning state, then decides whether to answer directly or guide the user.
+Cognitive Guard 要解决的是学习场景里的认知外包：通用大模型默认直接给出完整答案，学习者可能在没有主动选择的情况下跳过理解、推导和验证。我们不训练一个更会答题的模型，而是在用户和主模型之间加一层独立中间件。系统先判断当前是不是学习任务、用户有没有明确要求直接给答案，再决定直接协助，或用 L1 到 L3 的不同强度进行引导。技术上使用 FastAPI、结构化 Gate 评估、确定性策略规则、动态 Prompt 注入，以及 OpenAI 兼容的大模型 API。当前已经完成可运行的 Phase 1 原型：网页可以提问，Gate 能返回结构化判断，系统能显示干预等级和理由，并支持紧急放行。L0–L3 提示词、完整左右对比和正式评测还在继续完善。
 
-This repository is the Phase 1 skeleton for the NEXUS HK team project.
+更完整的说明见：
+
+- [项目说明](docs/project_description.md)
+- [L0–L3 判定规则](docs/decision_rules.md)
+- [每周进度](docs/weekly_progress.md)
 
 ## What works now
 
@@ -49,7 +53,7 @@ frontend/extension/      optional plugin placeholder
 schemas/                 Gate, chat, and benchmark JSON Schema
 datasets/                smoke, demo, and later benchmark splits
 eval/                    Gate evaluation scripts and rubric
-docs/                    project description, architecture, API, demo script
+docs/                    项目说明、判定规则、每周进度、架构和演示脚本
 training/                optional later small-model experiments
 scripts/                 environment and schema checks
 ```
