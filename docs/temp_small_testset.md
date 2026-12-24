@@ -5,7 +5,7 @@
 - 数据文件：`datasets/benchmark/temp_small.jsonl`
 - 规模：20 条
 - 来源：MATH1205 离散数学学习对话，以及少量补出来的边界案例
-- 处理：去掉个人身份信息；不把“问了课程题”推断成学生身份
+- 处理：去掉个人身份信息。作业、考试、课件、课程代码可以推断学生身份；单独的概念提问仍标 `unknown`
 
 ## 覆盖
 
@@ -26,4 +26,4 @@ print('ok')"
 python eval/eval_gate.py --cases datasets/benchmark/temp_small.jsonl --out eval/results/temp_small_gate.jsonl
 ```
 
-正式报告前，先共同复核 L0–L3 边界，尤其是 CG-TMP-11、13、19。
+正式报告前，先共同复核 L0–L3 边界，尤其是 CG-TMP-11、13、19。2026-12-24 初评后，身份标签已按新规则更新 CG-TMP-01、06、07、09、11、15、18；干预等级暂未改。CG-TMP-11 的 L0 只在放行请求成立时合理。CG-TMP-13 的 L3 和 CG-TMP-17 的 mastered 仍可讨论。
