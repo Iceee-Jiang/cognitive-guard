@@ -1,4 +1,4 @@
-"""Validate smoke and demo JSONL files against the benchmark schema."""
+"""Validate smoke, demo, and temporary JSONL files against the benchmark schema."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ VALIDATOR = Draft202012Validator(SCHEMA)
 FILES = [
     ROOT / "datasets" / "benchmark" / "smoke_cases.jsonl",
     ROOT / "datasets" / "benchmark" / "demo_cases.jsonl",
+    ROOT / "datasets" / "benchmark" / "temp_small.jsonl",
 ]
 
 

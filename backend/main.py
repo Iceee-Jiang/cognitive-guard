@@ -14,6 +14,11 @@ from backend.config import get_settings
 from backend.gate_agent import GateAgent
 from backend.logger import EventLogger
 from backend.model_client import ModelClient, ModelClientError
+from backend.multimodal import (
+    build_user_content,
+    is_image_generation_request,
+    validate_images,
+)
 from backend.policy_engine import apply_policy
 from backend.prompt_injector import build_instruction, inject_messages
 from backend.schemas import (
@@ -66,12 +71,19 @@ def health() -> HealthResponse:
 
 @app.post("/api/v1/gate/evaluate", response_model=GateDecision)
 def evaluate_gate(payload: GateEvaluateRequest) -> GateDecision:
-    decision = gate_agent.evaluate(payload.message, payload.history)
+    try:
+        images = validate_images(payload.images)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not payload.message.strip() and not images:
+        raise HTTPException(status_code=400, detail="Message or image is required.")
+    decision = gate_agent.evaluate(payload.message, payload.history, images=images)
     event_logger.write(
         {
             "type": "gate_evaluate",
             "session_id": payload.session_id,
             "message": payload.message,
+            "image_count": len(images),
             "decision": decision.model_dump(),
         }
     )
@@ -87,15 +99,24 @@ def chat(payload: ChatRequest) -> ChatResponse:
     instruction = None
 
     try:
+        images = validate_images(payload.images)
+        if not payload.message.strip() and not images:
+            raise HTTPException(status_code=400, detail="Message or image is required.")
         if payload.mode == "raw":
-            reply = _complete_raw(payload.message, history)
-            model_name = "mock-raw" if settings.mock_mode else settings.main_model
+            reply = _complete_raw(payload.message, history, images)
+            model_name = "mock-raw" if settings.mock_mode else _reply_model(payload.message)
         else:
-            decision = gate_agent.evaluate(payload.message, payload.history)
+            decision = gate_agent.evaluate(payload.message, payload.history, images=images)
             policy = apply_policy(decision, override=payload.override)
             instruction = build_instruction(decision, policy)
-            reply = _complete_guard(payload.message, history, instruction, policy.intervention_level)
-            model_name = "mock-guard" if settings.mock_mode else settings.main_model
+            reply = _complete_guard(
+                payload.message,
+                history,
+                instruction,
+                policy.intervention_level,
+                images,
+            )
+            model_name = "mock-guard" if settings.mock_mode else _reply_model(payload.message)
             state_store.update(
                 payload.session_id,
                 {
@@ -104,6 +125,10 @@ def chat(payload: ChatRequest) -> ChatResponse:
                     "override": payload.override,
                 },
             )
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ModelClientError as exc:
         latency_ms = int((time.perf_counter() - started) * 1000)
         return ChatResponse(
@@ -139,6 +164,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
             "override": payload.override,
             "override_reason": payload.override_reason,
             "message": payload.message,
+            "image_count": len(payload.images),
             "policy": policy.model_dump() if policy else None,
             "latency_ms": latency_ms,
         }
@@ -146,28 +172,39 @@ def chat(payload: ChatRequest) -> ChatResponse:
     return response
 
 
-def _complete_raw(message: str, history: list[dict[str, str]]) -> str:
+def _reply_model(message: str) -> str:
+    if is_image_generation_request(message):
+        return settings.image_model
+    return settings.main_model
+
+
+def _complete_raw(message: str, history: list[dict], images: list[str]) -> str:
     if settings.mock_mode:
+        if is_image_generation_request(message):
+            return "【普通模型模拟回答】\n当前是模拟模式，接入 API 后这里会显示生成的图片。"
         return (
             "【普通模型模拟回答】\n"
-            f"你问的是：{message}\n\n"
+            f"你问的是：{message or '请看这张图片。'}\n\n"
             "这是未经过 Cognitive Guard 的直接回答示例。配置 API Key 后，这里会显示真实主模型输出。"
         )
-    messages = [*history, {"role": "user", "content": message}]
+    if is_image_generation_request(message) and not images:
+        return client.generate_image(message)
+    messages = [*history, {"role": "user", "content": build_user_content(message, images)}]
     return client.chat(messages, model=settings.main_model, temperature=0.5)
 
 
 def _complete_guard(
     message: str,
-    history: list[dict[str, str]],
+    history: list[dict],
     instruction: str,
     level: str,
+    images: list[str],
 ) -> str:
     if settings.mock_mode:
         if level == "L0":
             return (
                 "【Cognitive Guard · L0 放行】\n"
-                f"当前任务按工具/放行处理。针对「{message}」，这里给出直接帮助示例。"
+                f"当前任务按工具/放行处理。针对「{message or '图片任务'}」，这里给出直接帮助示例。"
             )
         if level == "L1":
             return (
@@ -183,7 +220,14 @@ def _complete_guard(
             "【Cognitive Guard · L2 分步引导】\n"
             "我们先不直接给出完整解答。第一步：用自己的话写出已知条件。你写好后我再给下一步提示。"
         )
-    messages = inject_messages(history, message, instruction)
+    if is_image_generation_request(message) and not images and level == "L0":
+        return client.generate_image(message)
+    if is_image_generation_request(message) and not images and level != "L0":
+        instruction += (
+            " The user asked to generate an image. This turn is still a guided learning turn, "
+            "so describe the next step instead of producing a finished answer diagram."
+        )
+    messages = inject_messages(history, build_user_content(message, images), instruction)
     return client.chat(messages, model=settings.main_model, temperature=0.4)
 
 

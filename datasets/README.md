@@ -9,6 +9,7 @@ datasets/
   benchmark/
     smoke_cases.jsonl  # Phase 1 smoke tests
     demo_cases.jsonl   # six live-demo cases
+    temp_small.jsonl   # 20-case temporary set from MATH1205 dialogue
     train.jsonl
     validation.jsonl
     test.jsonl

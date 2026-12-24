@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 from backend.config import Settings
 from backend.hint_context import active_text, changed_topic, normalize
 from backend.model_client import ModelClient, ModelClientError
+from backend.multimodal import build_user_content, content_to_text
 from backend.schemas import ChatMessage, GateDecision
 
 GATE_SYSTEM_PROMPT = """You are the Cognitive Guard Gate Agent.
@@ -120,6 +121,7 @@ TOOL_HINTS = _WRITING_HINTS + (
     "总结这", "总结一下", "摘要提取", "提取要点", "提取关键信息", "整理成",
     "转成表格", "转换成表格", "转成csv", "转成json", "转成markdown", "格式化",
     "用英语怎么说", "帮我排版", "重新排版", "单位换算", "去重并排序", "生成摘要", "会议纪要",
+    "生成图片", "生成一张图", "画一张图", "帮我画一张", "generate an image", "draw a picture",
     "translate", "format", "reformat", "summarize", "summarise", "convert to",
     "convert this", "extract the", "weather forecast", "make a table",
 )
@@ -401,12 +403,14 @@ class GateAgent:
         self,
         message: str,
         history: list[ChatMessage] | None = None,
+        images: list[str] | None = None,
     ) -> GateDecision:
         history = history or []
+        images = images or []
         if self.client.available:
             try:
-                decision = self._evaluate_with_model(message, history)
-            except (ModelClientError, ValueError, RecursionError):
+                decision = self._evaluate_with_model(message, history, images)
+            except (ModelClientError, ValueError, RecursionError, json.JSONDecodeError):
                 decision = self._heuristic_evaluate(message, history)
                 decision.fallback_used = True
                 decision.rationale = (
@@ -416,15 +420,27 @@ class GateAgent:
             decision = self._heuristic_evaluate(message, history)
         return _raise_self_verification(decision, message)
 
-    def _evaluate_with_model(self, message: str, history: list[ChatMessage]) -> GateDecision:
-        user_prompt = json.dumps({
-            "history": [{"role": m.role, "content": m.content} for m in history[-8:] if m.role != "system"],
-            "current_message": message,
-        }, ensure_ascii=False)
+    def _evaluate_with_model(
+        self,
+        message: str,
+        history: list[ChatMessage],
+        images: list[str] | None = None,
+    ) -> GateDecision:
+        payload = {
+            "history": [
+                {"role": m.role, "content": content_to_text(m.content)}
+                for m in history[-8:]
+                if m.role != "system"
+            ],
+            "current_message": message or ("(image only)" if images else message),
+        }
+        if images:
+            payload["image_attached"] = True
+        user_prompt = json.dumps(payload, ensure_ascii=False)
         raw = self.client.chat(
             [
                 {"role": "system", "content": GATE_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
+                {"role": "user", "content": build_user_content(user_prompt, images)},
             ],
             model=self.settings.gate_model,
             temperature=0.0,
@@ -439,7 +455,7 @@ class GateAgent:
         current = _request_text(raw)
         # Assistant suggestions and pasted examples are not user evidence. Look back
         # only for related follow-ups, never for stale debugging/override requests.
-        user_texts = [normalize(m.content) for m in history[-8:] if m.role == "user"]
+        user_texts = [normalize(content_to_text(m.content)) for m in history[-8:] if m.role == "user"]
         turns = [_request_text(text) for text in user_texts]
         evidence: list[str] = []
         student_status = _student_status([*turns, current])

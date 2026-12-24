@@ -6,6 +6,8 @@ B group will refine the templates in Phase 2.
 
 from __future__ import annotations
 
+from typing import Any
+
 from backend.schemas import GateDecision, PolicyResult
 
 TEMPLATES = {
@@ -51,11 +53,11 @@ def build_instruction(decision: GateDecision, policy: PolicyResult) -> str:
 
 
 def inject_messages(
-    history: list[dict[str, str]],
-    user_message: str,
+    history: list[dict[str, Any]],
+    user_message: str | list[dict[str, Any]],
     instruction: str,
-) -> list[dict[str, str]]:
-    messages = [{"role": "system", "content": instruction}]
+) -> list[dict[str, Any]]:
+    messages: list[dict[str, Any]] = [{"role": "system", "content": instruction}]
     messages.extend(history)
     messages.append({"role": "user", "content": user_message})
     return messages

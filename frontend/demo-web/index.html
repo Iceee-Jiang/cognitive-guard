@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cognitive Guard Demo</title>
-    <link rel="stylesheet" href="/static/styles.css?v=layout2" />
+    <link rel="stylesheet" href="/static/vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="/static/styles.css?v=media1" />
   </head>
   <body>
     <div class="page">
@@ -42,13 +43,21 @@
         <section class="panel chat-panel">
           <div id="messages" class="messages"></div>
           <form id="chat-form" class="composer">
-            <textarea
-              id="message"
-              rows="3"
-              placeholder="输入问题，例如：可以解释一下分部积分法吗？"
-              required
-            ></textarea>
-            <button type="submit">发送</button>
+            <div class="composer-main">
+              <div id="image-preview" class="image-preview" hidden></div>
+              <textarea
+                id="message"
+                rows="3"
+                placeholder="输入问题，或上传题目图片。公式可用 $...$ 或 $$...$$。"
+              ></textarea>
+            </div>
+            <div class="composer-actions">
+              <label class="attach-btn ghost">
+                上传图片
+                <input id="image-input" type="file" accept="image/*" multiple hidden />
+              </label>
+              <button type="submit">发送</button>
+            </div>
           </form>
         </section>
 
@@ -69,6 +78,10 @@
         </aside>
       </main>
     </div>
-    <script src="/static/app.js"></script>
+    <script src="/static/vendor/marked.min.js"></script>
+    <script src="/static/vendor/purify.min.js"></script>
+    <script src="/static/vendor/katex/katex.min.js"></script>
+    <script src="/static/vendor/katex/contrib/auto-render.min.js"></script>
+    <script src="/static/app.js?v=media2"></script>
   </body>
 </html>

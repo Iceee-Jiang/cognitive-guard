@@ -87,7 +87,19 @@ button.ghost { background: transparent; color: var(--ink); border: 1px solid var
   gap: 12px;
   padding-right: 6px;
 }
-.bubble { max-width: 92%; padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; line-height: 1.5; }
+.bubble { max-width: 92%; padding: 12px 14px; border-radius: 14px; line-height: 1.5; }
+.bubble p { margin: 0 0 0.7em; }
+.bubble p:last-child { margin-bottom: 0; }
+.bubble img, .preview-chip img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin-top: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.bubble .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 .bubble.user { align-self: flex-end; background: var(--user-bubble); }
 .bubble.assistant {
   align-self: stretch;
@@ -96,7 +108,28 @@ button.ghost { background: transparent; color: var(--ink); border: 1px solid var
   background: var(--assistant-bubble);
   border: 1px solid var(--line);
 }
-.composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 14px; }
+.composer { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 14px; align-items: end; }
+.composer-main { display: flex; flex-direction: column; gap: 8px; }
+.composer-actions { display: flex; flex-direction: column; gap: 8px; }
+.attach-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  color: var(--ink);
+  background: transparent;
+}
+.image-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.preview-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 120px;
+}
+.preview-chip img { margin-top: 0; max-height: 90px; object-fit: cover; }
 textarea { width: 100%; padding: 12px; resize: vertical; }
 .badge { display: inline-block; padding: 6px 10px; border-radius: 999px; margin-bottom: 14px; font-weight: 700; }
 .badge.idle { background: #f1e7d8; color: var(--muted); }

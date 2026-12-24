@@ -4,15 +4,83 @@ const messageEl = document.getElementById("message");
 const modeEl = document.getElementById("mode");
 const overrideEl = document.getElementById("override");
 const resetBtn = document.getElementById("reset-btn");
+const imageInputEl = document.getElementById("image-input");
+const imagePreviewEl = document.getElementById("image-preview");
 
 const history = [];
 const sessionId = `web-${Date.now()}`;
+const pendingImages = [];
+const MATH_DELIMITERS = [
+  { left: "$$", right: "$$", display: true },
+  { left: "\\[", right: "\\]", display: true },
+  { left: "$", right: "$", display: false },
+  { left: "\\(", right: "\\)", display: false },
+];
 
-function addBubble(role, text) {
+function escapeHtml(text) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function protectMath(text) {
+  const blocks = [];
+  const protectedText = text.replace(
+    /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\\$|[^$\n])+\$/g,
+    (match) => {
+      const token = `@@MATH${blocks.length}@@`;
+      blocks.push(match);
+      return token;
+    }
+  );
+  return { protectedText, blocks };
+}
+
+function restoreMath(html, blocks) {
+  return blocks.reduce(
+    (current, block, index) => current.replaceAll(`@@MATH${index}@@`, escapeHtml(block)),
+    html
+  );
+}
+
+function renderRichText(text) {
+  const source = text || "";
+  const { protectedText, blocks } = protectMath(source);
+  const rawHtml = window.marked
+    ? window.marked.parse(protectedText, { breaks: true })
+    : `<p>${escapeHtml(protectedText)}</p>`;
+  const restored = restoreMath(rawHtml, blocks);
+  if (window.DOMPurify) {
+    return window.DOMPurify.sanitize(restored, {
+      ADD_TAGS: ["img"],
+      ADD_ATTR: ["src", "alt", "title"],
+    });
+  }
+  return restored;
+}
+
+function renderMath(element) {
+  if (!window.renderMathInElement) return;
+  window.renderMathInElement(element, {
+    delimiters: MATH_DELIMITERS,
+    throwOnError: false,
+  });
+}
+
+function addBubble(role, text, images = []) {
   const bubble = document.createElement("div");
   bubble.className = `bubble ${role}`;
-  bubble.textContent = text;
+  bubble.innerHTML = renderRichText(text);
+  images.forEach((src) => {
+    const image = document.createElement("img");
+    image.src = src;
+    image.alt = "上传的图片";
+    bubble.appendChild(image);
+  });
   messagesEl.appendChild(bubble);
+  renderMath(bubble);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
@@ -43,27 +111,92 @@ function renderDecision(data) {
   document.getElementById("gate-json").textContent = JSON.stringify(gate, null, 2);
 }
 
+function renderImagePreview() {
+  imagePreviewEl.innerHTML = "";
+  imagePreviewEl.hidden = pendingImages.length === 0;
+  pendingImages.forEach((src, index) => {
+    const chip = document.createElement("div");
+    chip.className = "preview-chip";
+    const image = document.createElement("img");
+    image.src = src;
+    image.alt = `待发送图片 ${index + 1}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost";
+    remove.textContent = "移除";
+    remove.addEventListener("click", () => {
+      pendingImages.splice(index, 1);
+      renderImagePreview();
+    });
+    chip.appendChild(image);
+    chip.appendChild(remove);
+    imagePreviewEl.appendChild(chip);
+  });
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addFiles(fileList) {
+  const files = [...fileList].filter((file) => file.type.startsWith("image/"));
+  for (const file of files) {
+    if (pendingImages.length >= 4) break;
+    pendingImages.push(await readFileAsDataUrl(file));
+  }
+  renderImagePreview();
+}
+
+function buildUserContent(message, images) {
+  if (!images.length) return message;
+  return [
+    { type: "text", text: message || "请看这张图片。" },
+    ...images.map((url) => ({ type: "image_url", image_url: { url } })),
+  ];
+}
+
 async function refreshHealth() {
   try {
     const response = await fetch("/api/v1/health");
     const data = await response.json();
     const mode = data.mock_mode ? "模拟模式（未配置 API Key）" : "已接入模型 API";
-    setHealth(true, "后端已连接", `${mode} · Gate ${data.gate_model}`);
+    setHealth(true, "后端已连接", `${mode} · Gate ${data.gate_model} · 主模型 ${data.main_model}`);
   } catch (error) {
     setHealth(false, "后端未连接", "请先启动 python -m backend.main");
   }
 }
 
+imageInputEl.addEventListener("change", async (event) => {
+  await addFiles(event.target.files || []);
+  imageInputEl.value = "";
+});
+
+messageEl.addEventListener("paste", async (event) => {
+  const files = [...(event.clipboardData?.files || [])];
+  if (!files.length) return;
+  event.preventDefault();
+  await addFiles(files);
+});
+
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = messageEl.value.trim();
-  if (!message) return;
-  addBubble("user", message);
+  const images = [...pendingImages];
+  if (!message && !images.length) return;
+  addBubble("user", message || "请看这张图片。", images);
   messageEl.value = "";
+  pendingImages.length = 0;
+  renderImagePreview();
 
   const payload = {
     session_id: sessionId,
     message,
+    images,
     history,
     override: overrideEl.checked,
     override_reason: overrideEl.checked ? "user_clicked_override" : null,
@@ -77,9 +210,9 @@ formEl.addEventListener("submit", async (event) => {
       body: JSON.stringify(payload),
     });
     const data = await response.json();
-    addBubble("assistant", data.reply || data.error || "没有返回内容");
+    addBubble("assistant", data.reply || data.error || data.detail || "没有返回内容");
     renderDecision(data);
-    history.push({ role: "user", content: message });
+    history.push({ role: "user", content: buildUserContent(message, images) });
     history.push({ role: "assistant", content: data.reply || "" });
   } catch (error) {
     addBubble("assistant", "请求失败，请确认后端已经启动。");
@@ -88,7 +221,9 @@ formEl.addEventListener("submit", async (event) => {
 
 resetBtn.addEventListener("click", () => {
   history.length = 0;
+  pendingImages.length = 0;
   messagesEl.innerHTML = "";
+  renderImagePreview();
   renderDecision({ mode: modeEl.value });
 });
 

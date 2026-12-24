@@ -21,7 +21,7 @@ ChatMode = Literal["guard", "raw"]
 
 class ChatMessage(BaseModel):
     role: Role
-    content: str
+    content: str | list[dict[str, Any]]
 
 
 class GateDecision(BaseModel):
@@ -52,7 +52,8 @@ class PolicyResult(BaseModel):
 
 class ChatRequest(BaseModel):
     session_id: str = "demo-session"
-    message: str
+    message: str = ""
+    images: list[str] = Field(default_factory=list)
     history: list[ChatMessage] = Field(default_factory=list)
     override: bool = False
     override_reason: str | None = None
@@ -61,7 +62,8 @@ class ChatRequest(BaseModel):
 
 class GateEvaluateRequest(BaseModel):
     session_id: str = "demo-session"
-    message: str
+    message: str = ""
+    images: list[str] = Field(default_factory=list)
     history: list[ChatMessage] = Field(default_factory=list)
 
 

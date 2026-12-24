@@ -24,11 +24,14 @@ Returns a Gate Decision object matching `schemas/gate_decision_schema.json`.
 {
   "session_id": "demo-session",
   "message": "可以解释一下分部积分法吗？",
+  "images": [],
   "history": [],
   "override": false,
   "override_reason": null,
   "mode": "guard"
 }
+
+`images` is an optional list of image data URLs or http(s) links.
 ```
 
 `mode` is `guard` or `raw`.
