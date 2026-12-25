@@ -122,7 +122,19 @@ button.ghost { background: transparent; color: var(--ink); border: 1px solid var
   color: var(--ink);
   background: transparent;
 }
-.image-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.image-preview, .file-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.file-chip, .download-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffdf8;
+  font-size: 13px;
+}
+.download-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.download-chip a { color: var(--accent); font-weight: 700; text-decoration: none; }
 .preview-chip {
   display: flex;
   flex-direction: column;

@@ -366,6 +366,53 @@ class ModelResponseTests(unittest.TestCase):
         self.assertGreater(decision.student_probability, 0.8)
         self.assertEqual(decision.intervention_level, "L2")
 
+    def test_concept_question_is_not_released_as_information(self):
+        raw = json.dumps({
+            "explicit_student_status": "unknown",
+            "student_probability": 0.5,
+            "learning_context": "explicit",
+            "task_intent": "information",
+            "knowledge_state": "unknown",
+            "is_learning_mode": True,
+            "mastery_level": 0.3,
+            "intervention_level": "L1",
+            "should_guide": True,
+            "checkpoint_question": "你能举一个最小项的例子吗？",
+            "rationale": "The user asked about a concept.",
+            "confidence": 0.6,
+            "evidence": ["The user asked what a minterm is."],
+        })
+        decision = stub(raw).evaluate("什么叫最小项？")
+        self.assertFalse(decision.fallback_used)
+        self.assertEqual(decision.task_intent, "learning")
+        self.assertEqual(apply_policy(decision).intervention_level, "L2")
+
+    def test_repeated_misconception_rises_to_l3(self):
+        raw = json.dumps({
+            "explicit_student_status": "unknown",
+            "student_probability": 0.5,
+            "learning_context": "inferred",
+            "task_intent": "verification",
+            "knowledge_state": "partial",
+            "is_learning_mode": True,
+            "mastery_level": 0.4,
+            "intervention_level": "L1",
+            "should_guide": True,
+            "checkpoint_question": "你能解释质数的定义吗？",
+            "rationale": "The user is checking a claim.",
+            "confidence": 0.6,
+            "evidence": ["The user asked whether 1 is prime."],
+        })
+        history = [
+            ChatMessage(role="user", content="1 是质数吗？"),
+            ChatMessage(role="assistant", content="先看质数的定义：大于 1，且正因数恰好两个。"),
+            ChatMessage(role="user", content="可是 1 只能被 1 整除啊。"),
+        ]
+        decision = stub(raw).evaluate("所以 1 也算质数对吗？", history)
+        self.assertEqual(decision.task_intent, "learning")
+        self.assertEqual(decision.knowledge_state, "confused")
+        self.assertEqual(apply_policy(decision).intervention_level, "L3")
+
     def test_likely_student_keeps_l1_when_mastery_is_partial(self):
         raw = json.dumps({
             "explicit_student_status": "student",

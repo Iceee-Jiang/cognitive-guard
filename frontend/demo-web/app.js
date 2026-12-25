@@ -4,12 +4,23 @@ const messageEl = document.getElementById("message");
 const modeEl = document.getElementById("mode");
 const overrideEl = document.getElementById("override");
 const resetBtn = document.getElementById("reset-btn");
+const summaryBtn = document.getElementById("summary-btn");
 const imageInputEl = document.getElementById("image-input");
 const imagePreviewEl = document.getElementById("image-preview");
+const fileInputEl = document.getElementById("file-input");
+const filePreviewEl = document.getElementById("file-preview");
 
 const history = [];
 const sessionId = `web-${Date.now()}`;
 const pendingImages = [];
+const pendingFiles = [];
+const MAX_FILES = 4;
+const MAX_FILE_BYTES = 1500000;
+const ALLOWED_FILE_EXT = new Set([
+  ".txt", ".md", ".py", ".json", ".csv", ".html", ".css", ".js", ".ts",
+  ".java", ".c", ".cpp", ".h", ".tex", ".xml", ".yaml", ".yml", ".sql",
+  ".r", ".go", ".rs", ".log", ".pdf",
+]);
 const MATH_DELIMITERS = [
   { left: "$$", right: "$$", display: true },
   { left: "\\[", right: "\\]", display: true },
@@ -69,7 +80,7 @@ function renderMath(element) {
   });
 }
 
-function addBubble(role, text, images = []) {
+function addBubble(role, text, images = [], files = []) {
   const bubble = document.createElement("div");
   bubble.className = `bubble ${role}`;
   bubble.innerHTML = renderRichText(text);
@@ -79,6 +90,25 @@ function addBubble(role, text, images = []) {
     image.alt = "上传的图片";
     bubble.appendChild(image);
   });
+  if (files.length) {
+    const list = document.createElement("div");
+    list.className = "download-list";
+    files.forEach((file) => {
+      const chip = document.createElement("div");
+      chip.className = role === "assistant" ? "download-chip" : "file-chip";
+      if (role === "assistant" && file.data) {
+        const link = document.createElement("a");
+        link.href = file.data;
+        link.download = file.name || "reply.txt";
+        link.textContent = `下载 ${file.name || "文件"}`;
+        chip.appendChild(link);
+      } else {
+        chip.textContent = file.name || "附件";
+      }
+      list.appendChild(chip);
+    });
+    bubble.appendChild(list);
+  }
   messagesEl.appendChild(bubble);
   renderMath(bubble);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -137,6 +167,28 @@ function renderImagePreview() {
   });
 }
 
+function renderFilePreview() {
+  filePreviewEl.innerHTML = "";
+  filePreviewEl.hidden = pendingFiles.length === 0;
+  pendingFiles.forEach((file, index) => {
+    const chip = document.createElement("div");
+    chip.className = "file-chip";
+    const name = document.createElement("span");
+    name.textContent = file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost";
+    remove.textContent = "移除";
+    remove.addEventListener("click", () => {
+      pendingFiles.splice(index, 1);
+      renderFilePreview();
+    });
+    chip.appendChild(name);
+    chip.appendChild(remove);
+    filePreviewEl.appendChild(chip);
+  });
+}
+
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -146,6 +198,11 @@ function readFileAsDataUrl(file) {
   });
 }
 
+function fileExtension(name) {
+  const index = String(name || "").lastIndexOf(".");
+  return index >= 0 ? String(name).slice(index).toLowerCase() : "";
+}
+
 async function addFiles(fileList) {
   const files = [...fileList].filter((file) => file.type.startsWith("image/"));
   for (const file of files) {
@@ -153,6 +210,27 @@ async function addFiles(fileList) {
     pendingImages.push(await readFileAsDataUrl(file));
   }
   renderImagePreview();
+}
+
+async function addUploads(fileList) {
+  for (const file of fileList) {
+    if (pendingFiles.length >= MAX_FILES) break;
+    const ext = fileExtension(file.name);
+    if (!ALLOWED_FILE_EXT.has(ext)) {
+      addBubble("assistant", `暂不支持 ${file.name}。请上传文本文件或 PDF。`);
+      continue;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      addBubble("assistant", `${file.name} 超过 1.5MB，请换一个更小的文件。`);
+      continue;
+    }
+    pendingFiles.push({
+      name: file.name,
+      mime: file.type || "text/plain",
+      data: await readFileAsDataUrl(file),
+    });
+  }
+  renderFilePreview();
 }
 
 function buildUserContent(message, images) {
@@ -179,27 +257,40 @@ imageInputEl.addEventListener("change", async (event) => {
   imageInputEl.value = "";
 });
 
+fileInputEl.addEventListener("change", async (event) => {
+  await addUploads(event.target.files || []);
+  fileInputEl.value = "";
+});
+
 messageEl.addEventListener("paste", async (event) => {
   const files = [...(event.clipboardData?.files || [])];
   if (!files.length) return;
   event.preventDefault();
-  await addFiles(files);
+  const images = files.filter((file) => file.type.startsWith("image/"));
+  const uploads = files.filter((file) => !file.type.startsWith("image/"));
+  if (images.length) await addFiles(images);
+  if (uploads.length) await addUploads(uploads);
 });
 
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = messageEl.value.trim();
   const images = [...pendingImages];
-  if (!message && !images.length) return;
-  addBubble("user", message || "请看这张图片。", images);
+  const files = pendingFiles.map((file) => ({ ...file }));
+  if (!message && !images.length && !files.length) return;
+  const fallbackText = files.length ? "请看这个文件。" : "请看这张图片。";
+  addBubble("user", message || fallbackText, images, files);
   messageEl.value = "";
   pendingImages.length = 0;
+  pendingFiles.length = 0;
   renderImagePreview();
+  renderFilePreview();
 
   const payload = {
     session_id: sessionId,
     message,
     images,
+    files,
     history,
     override: overrideEl.checked,
     override_reason: overrideEl.checked ? "user_clicked_override" : null,
@@ -213,20 +304,37 @@ formEl.addEventListener("submit", async (event) => {
       body: JSON.stringify(payload),
     });
     const data = await response.json();
-    addBubble("assistant", data.reply || data.error || data.detail || "没有返回内容");
+    addBubble(
+      "assistant",
+      data.reply || data.error || data.detail || "没有返回内容",
+      [],
+      data.files || []
+    );
     renderDecision(data);
-    history.push({ role: "user", content: buildUserContent(message, images) });
+    const historyText = data.resolved_message || message || fallbackText;
+    history.push({ role: "user", content: buildUserContent(historyText, images) });
     history.push({ role: "assistant", content: data.reply || "" });
   } catch (error) {
     addBubble("assistant", "请求失败，请确认后端已经启动。");
   }
 });
 
+summaryBtn.addEventListener("click", () => {
+  if (!history.length) {
+    addBubble("assistant", "当前还没有可总结的学习对话。先聊几轮，再生成总结 PDF。");
+    return;
+  }
+  messageEl.value = "请把当前学习对话总结成 PDF";
+  formEl.requestSubmit();
+});
+
 resetBtn.addEventListener("click", () => {
   history.length = 0;
   pendingImages.length = 0;
+  pendingFiles.length = 0;
   messagesEl.innerHTML = "";
   renderImagePreview();
+  renderFilePreview();
   renderDecision({ mode: modeEl.value });
 });
 

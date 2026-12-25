@@ -19,7 +19,7 @@ User
 | 1 Gate Agent | history + current message | Gate Decision JSON |
 | 2 Policy Engine | Gate Decision + override | L0–L3, badge, reason |
 | 3 Prompt Injector | Gate Decision + policy | instruction for main model |
-| 4 API / UI | user message | reply + visible Guard state |
+| 4 API / UI | user message, images, and files | reply, downloadable files, and visible Guard state |
 | 5 State / Eval | session events + benchmark | logs, metrics |
 
 ## Phase 1 runtime

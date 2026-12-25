@@ -14,6 +14,21 @@ from backend.config import get_settings
 from backend.gate_agent import GateAgent
 from backend.logger import EventLogger
 from backend.model_client import ModelClient, ModelClientError
+from backend.files import (
+    attach_files_to_message,
+    build_returned_files,
+    is_file_generation_request,
+    mock_returned_file,
+    validate_files,
+)
+from backend.pdf_summary import (
+    build_summary_prompt,
+    encode_pdf_file,
+    history_to_transcript,
+    is_learning_summary_pdf_request,
+    mock_summary_text,
+    render_summary_pdf,
+)
 from backend.multimodal import (
     build_user_content,
     is_image_generation_request,
@@ -73,17 +88,20 @@ def health() -> HealthResponse:
 def evaluate_gate(payload: GateEvaluateRequest) -> GateDecision:
     try:
         images = validate_images(payload.images)
+        files = validate_files([item.model_dump() for item in payload.files])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if not payload.message.strip() and not images:
-        raise HTTPException(status_code=400, detail="Message or image is required.")
-    decision = gate_agent.evaluate(payload.message, payload.history, images=images)
+    if not payload.message.strip() and not images and not files:
+        raise HTTPException(status_code=400, detail="Message, image, or file is required.")
+    gate_message = attach_files_to_message(payload.message, files, for_gate=True)
+    decision = gate_agent.evaluate(gate_message, payload.history, images=images)
     event_logger.write(
         {
             "type": "gate_evaluate",
             "session_id": payload.session_id,
             "message": payload.message,
             "image_count": len(images),
+            "file_count": len(files),
             "decision": decision.model_dump(),
         }
     )
@@ -97,26 +115,52 @@ def chat(payload: ChatRequest) -> ChatResponse:
     decision = None
     policy = None
     instruction = None
+    resolved_message = payload.message
+    returned_files: list[dict] = []
 
     try:
         images = validate_images(payload.images)
-        if not payload.message.strip() and not images:
-            raise HTTPException(status_code=400, detail="Message or image is required.")
-        if payload.mode == "raw":
-            reply = _complete_raw(payload.message, history, images)
+        files = validate_files([item.model_dump() for item in payload.files])
+        if not payload.message.strip() and not images and not files:
+            raise HTTPException(status_code=400, detail="Message, image, or file is required.")
+        resolved_message = attach_files_to_message(payload.message, files)
+        gate_message = attach_files_to_message(payload.message, files, for_gate=True)
+        if is_learning_summary_pdf_request(payload.message):
+            if payload.mode != "raw":
+                decision = gate_agent.evaluate(gate_message, payload.history, images=images)
+                policy = apply_policy(decision, override=payload.override)
+                state_store.update(
+                    payload.session_id,
+                    {
+                        "last_level": policy.intervention_level,
+                        "last_intent": decision.task_intent,
+                        "override": payload.override,
+                    },
+                )
+            reply, returned_files = _complete_summary_pdf(history)
+            model_name = "mock-summary" if settings.mock_mode else settings.main_model
+        elif payload.mode == "raw":
+            reply = _complete_raw(resolved_message, history, images, payload.message)
             model_name = "mock-raw" if settings.mock_mode else _reply_model(payload.message)
+            returned_files = _reply_files(payload.message, reply, allow_files=True)
         else:
-            decision = gate_agent.evaluate(payload.message, payload.history, images=images)
+            decision = gate_agent.evaluate(gate_message, payload.history, images=images)
             policy = apply_policy(decision, override=payload.override)
             instruction = build_instruction(decision, policy)
             reply = _complete_guard(
-                payload.message,
+                resolved_message,
                 history,
                 instruction,
                 policy.intervention_level,
                 images,
+                payload.message,
             )
             model_name = "mock-guard" if settings.mock_mode else _reply_model(payload.message)
+            returned_files = _reply_files(
+                payload.message,
+                reply,
+                allow_files=policy.intervention_level == "L0",
+            )
             state_store.update(
                 payload.session_id,
                 {
@@ -155,6 +199,8 @@ def chat(payload: ChatRequest) -> ChatResponse:
         injected_instruction=instruction,
         model=model_name,
         latency_ms=latency_ms,
+        resolved_message=resolved_message,
+        files=returned_files,
     )
     event_logger.write(
         {
@@ -165,6 +211,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
             "override_reason": payload.override_reason,
             "message": payload.message,
             "image_count": len(payload.images),
+            "file_count": len(payload.files),
             "policy": policy.model_dump() if policy else None,
             "latency_ms": latency_ms,
         }
@@ -178,18 +225,32 @@ def _reply_model(message: str) -> str:
     return settings.main_model
 
 
-def _complete_raw(message: str, history: list[dict], images: list[str]) -> str:
+def _complete_raw(
+    message: str,
+    history: list[dict],
+    images: list[str],
+    original_message: str = "",
+) -> str:
+    request_text = original_message or message
     if settings.mock_mode:
-        if is_image_generation_request(message):
+        if is_image_generation_request(request_text):
             return "【普通模型模拟回答】\n当前是模拟模式，接入 API 后这里会显示生成的图片。"
+        if is_file_generation_request(request_text):
+            return "【普通模型模拟回答】\n当前是模拟模式，接入 API 后这里会返回可下载文件。"
         return (
             "【普通模型模拟回答】\n"
             f"你问的是：{message or '请看这张图片。'}\n\n"
             "这是未经过 Cognitive Guard 的直接回答示例。配置 API Key 后，这里会显示真实主模型输出。"
         )
-    if is_image_generation_request(message) and not images:
-        return client.generate_image(message)
-    messages = [*history, {"role": "user", "content": build_user_content(message, images)}]
+    if is_image_generation_request(request_text) and not images:
+        return client.generate_image(request_text)
+    prompt = message
+    if is_file_generation_request(request_text):
+        prompt = (
+            f"{message}\n\n"
+            "请把要返回的完整文件内容放进一个 Markdown 代码块，并保持可直接保存。"
+        )
+    messages = [*history, {"role": "user", "content": build_user_content(prompt, images)}]
     return client.chat(messages, model=settings.main_model, temperature=0.5)
 
 
@@ -199,12 +260,13 @@ def _complete_guard(
     instruction: str,
     level: str,
     images: list[str],
+    original_message: str = "",
 ) -> str:
     if settings.mock_mode:
         if level == "L0":
             return (
                 "【Cognitive Guard · L0 放行】\n"
-                f"当前任务按工具/放行处理。针对「{message or '图片任务'}」，这里给出直接帮助示例。"
+                f"当前任务按工具/放行处理。针对「{original_message or message or '图片任务'}」，这里给出直接帮助示例。"
             )
         if level == "L1":
             return (
@@ -220,15 +282,61 @@ def _complete_guard(
             "【Cognitive Guard · L2 分步引导】\n"
             "我们先不直接给出完整解答。第一步：用自己的话写出已知条件。你写好后我再给下一步提示。"
         )
-    if is_image_generation_request(message) and not images and level == "L0":
-        return client.generate_image(message)
-    if is_image_generation_request(message) and not images and level != "L0":
+    request_text = original_message or message
+    if is_image_generation_request(request_text) and not images and level == "L0":
+        return client.generate_image(request_text)
+    if is_image_generation_request(request_text) and not images and level != "L0":
         instruction += (
             " The user asked to generate an image. This turn is still a guided learning turn, "
             "so describe the next step instead of producing a finished answer diagram."
         )
-    messages = inject_messages(history, build_user_content(message, images), instruction)
+    prompt = message
+    if is_file_generation_request(request_text) and level == "L0":
+        prompt = (
+            f"{message}\n\n"
+            "请把要返回的完整文件内容放进一个 Markdown 代码块，并保持可直接保存。"
+        )
+    elif is_file_generation_request(request_text) and level != "L0":
+        instruction += (
+            " The user asked for a downloadable file. This turn is still guided, "
+            "so do not provide a complete finished file."
+        )
+    messages = inject_messages(history, build_user_content(prompt, images), instruction)
     return client.chat(messages, model=settings.main_model, temperature=0.4)
+
+
+def _reply_files(message: str, reply: str, *, allow_files: bool) -> list[dict]:
+    if not allow_files or not is_file_generation_request(message):
+        return []
+    if settings.mock_mode:
+        return mock_returned_file(message)
+    return build_returned_files(message, reply)
+
+
+def _complete_summary_pdf(history: list[dict]) -> tuple[str, list[dict]]:
+    transcript = history_to_transcript(history)
+    if not transcript:
+        return "当前还没有可总结的学习对话。先聊几轮，再生成总结 PDF。", []
+    if settings.mock_mode:
+        summary = mock_summary_text(transcript)
+    else:
+        summary = client.chat(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "You write concise Chinese study summaries of an existing conversation. "
+                        "Do not add complete solutions that were not already given."
+                    ),
+                },
+                {"role": "user", "content": build_summary_prompt(transcript)},
+            ],
+            model=settings.main_model,
+            temperature=0.3,
+        )
+    pdf_bytes = render_summary_pdf("学习对话总结", summary)
+    reply = "已根据当前学习对话生成总结 PDF，可直接下载。\n\n" + summary
+    return reply, [encode_pdf_file("learning-summary.pdf", pdf_bytes)]
 
 
 def run() -> None:

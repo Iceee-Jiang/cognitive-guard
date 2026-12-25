@@ -51,10 +51,23 @@ class PolicyResult(BaseModel):
     badge_tone: Literal["pass", "hint", "guide", "socratic"]
 
 
+class UploadedFile(BaseModel):
+    name: str
+    mime: str = "text/plain"
+    data: str
+
+
+class ReturnedFile(BaseModel):
+    name: str
+    mime: str
+    data: str
+
+
 class ChatRequest(BaseModel):
     session_id: str = "demo-session"
     message: str = ""
     images: list[str] = Field(default_factory=list)
+    files: list[UploadedFile] = Field(default_factory=list)
     history: list[ChatMessage] = Field(default_factory=list)
     override: bool = False
     override_reason: str | None = None
@@ -65,6 +78,7 @@ class GateEvaluateRequest(BaseModel):
     session_id: str = "demo-session"
     message: str = ""
     images: list[str] = Field(default_factory=list)
+    files: list[UploadedFile] = Field(default_factory=list)
     history: list[ChatMessage] = Field(default_factory=list)
 
 
@@ -79,6 +93,8 @@ class ChatResponse(BaseModel):
     model: str
     latency_ms: int
     error: str | None = None
+    resolved_message: str | None = None
+    files: list[ReturnedFile] = Field(default_factory=list)
 
 
 class HealthResponse(BaseModel):

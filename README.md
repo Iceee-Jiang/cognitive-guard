@@ -13,7 +13,7 @@ Cognitive Guard 要解决的是学习场景里的认知外包：通用大模型�
 - FastAPI backend with `/api/v1/health`, `/api/v1/gate/evaluate`, and `/api/v1/chat`
 - Minimal Gate Agent that returns structured JSON
 - Baseline policy, prompt injection, local state, and redacted logs
-- Web demo: ask a question, see the reply, badge, and Gate JSON
+- Web demo: ask a question, upload images or text/PDF files, download returned files, generate a learning-summary PDF, see the reply, badge, and Gate JSON
 - Smoke / demo JSONL cases and evaluation scripts
 
 If no API key is configured, the app starts in **mock mode** so the demo can still run.

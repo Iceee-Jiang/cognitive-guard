@@ -25,15 +25,19 @@ Returns a Gate Decision object matching `schemas/gate_decision_schema.json`.
   "session_id": "demo-session",
   "message": "可以解释一下分部积分法吗？",
   "images": [],
+  "files": [],
   "history": [],
   "override": false,
   "override_reason": null,
   "mode": "guard"
 }
+```
 
 `images` is an optional list of image data URLs or http(s) links.
-```
+`files` is an optional list of `{name, mime, data}` objects. `data` is a data URL or plain text. Supported uploads are common text files and PDF.
 
 `mode` is `guard` or `raw`.
 
-Response includes `reply`, `gate_decision`, `policy`, `injected_instruction`, `mock_mode`, and `latency_ms`.
+Response includes `reply`, `gate_decision`, `policy`, `injected_instruction`, `mock_mode`, `latency_ms`, `resolved_message`, and `files`.
+When the user asks to generate, export, or download a file and the turn is L0 or raw mode, `files` contains downloadable `{name, mime, data}` objects.
+When the user asks to summarize the current learning conversation as a PDF, the main model writes the summary and `files` contains `learning-summary.pdf`.

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cognitive Guard Demo</title>
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="/static/styles.css?v=media1" />
+    <link rel="stylesheet" href="/static/styles.css?v=pdf1" />
   </head>
   <body>
     <div class="page">
@@ -36,6 +36,7 @@
           <input id="override" type="checkbox" />
           紧急放行
         </label>
+        <button id="summary-btn" type="button" class="ghost">生成学习总结 PDF</button>
         <button id="reset-btn" type="button" class="ghost">清空对话</button>
       </section>
 
@@ -45,16 +46,21 @@
           <form id="chat-form" class="composer">
             <div class="composer-main">
               <div id="image-preview" class="image-preview" hidden></div>
+              <div id="file-preview" class="file-preview" hidden></div>
               <textarea
                 id="message"
                 rows="3"
-                placeholder="输入问题，或上传题目图片。公式可用 $...$ 或 $$...$$。"
+                placeholder="输入问题，或上传图片、文本、PDF。公式可用 $...$ 或 $$...$$。"
               ></textarea>
             </div>
             <div class="composer-actions">
               <label class="attach-btn ghost">
                 上传图片
                 <input id="image-input" type="file" accept="image/*" multiple hidden />
+              </label>
+              <label class="attach-btn ghost">
+                上传文件
+                <input id="file-input" type="file" accept=".txt,.md,.py,.json,.csv,.html,.css,.js,.ts,.java,.c,.cpp,.h,.tex,.xml,.yaml,.yml,.sql,.r,.go,.rs,.log,.pdf" multiple hidden />
               </label>
               <button type="submit">发送</button>
             </div>
@@ -82,6 +88,6 @@
     <script src="/static/vendor/purify.min.js"></script>
     <script src="/static/vendor/katex/katex.min.js"></script>
     <script src="/static/vendor/katex/contrib/auto-render.min.js"></script>
-    <script src="/static/app.js?v=identity1"></script>
+    <script src="/static/app.js?v=pdf1"></script>
   </body>
 </html>
