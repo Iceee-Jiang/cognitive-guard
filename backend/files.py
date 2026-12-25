@@ -8,12 +8,16 @@ from io import BytesIO
 from pathlib import PurePosixPath
 from typing import Any
 
+import pypdfium2 as pdfium
+from PIL import Image
 from pypdf import PdfReader
 
 MAX_FILES = 4
-MAX_FILE_BYTES = 1_500_000
+MAX_FILE_BYTES = 8_000_000
 MAX_TEXT_CHARS = 40_000
 MAX_GATE_CHARS = 6_000
+MAX_PDF_PAGES = 6
+MIN_PDF_TEXT_CHARS = 80
 
 TEXT_EXTENSIONS = {
     ".txt", ".md", ".py", ".json", ".csv", ".html", ".css", ".js", ".ts",
@@ -70,40 +74,58 @@ def is_file_generation_request(message: str) -> bool:
     return bool(FILE_GEN_RE.search(message or ""))
 
 
-def validate_files(files: list[dict[str, Any]] | None) -> list[dict[str, str]]:
-    cleaned: list[dict[str, str]] = []
+def validate_files(files: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    cleaned: list[dict[str, Any]] = []
     for item in files or []:
         name = _safe_name(str(item.get("name") or "upload.txt"))
         ext = PurePosixPath(name).suffix.lower()
         if ext not in ALLOWED_EXTENSIONS:
-            raise ValueError(f"Unsupported file type: {name}")
+            raise ValueError(f"暂不支持该文件类型：{name}")
         raw = _decode_payload(str(item.get("data") or ""))
         if len(raw) > MAX_FILE_BYTES:
-            raise ValueError(f"{name} is too large.")
+            raise ValueError(f"{name} 超过 8MB，请换一个更小的文件。")
         text = _extract_text(name, raw)
-        if not text.strip():
-            raise ValueError(f"{name} has no readable text.")
+        images: list[str] = []
+        if ext in PDF_EXTENSIONS and len(text.strip()) < MIN_PDF_TEXT_CHARS:
+            images = _pdf_page_images(name, raw)
+        if not text.strip() and not images:
+            raise ValueError(f"{name} 没有可读文字，也无法转成页面图片。请改传更清晰的 PDF 或图片。")
         cleaned.append(
             {
                 "name": name,
                 "mime": MIME_BY_EXT.get(ext, "text/plain"),
                 "text": text[:MAX_TEXT_CHARS],
+                "images": images,
             }
         )
     if len(cleaned) > MAX_FILES:
-        raise ValueError(f"At most {MAX_FILES} files are allowed.")
+        raise ValueError(f"一次最多上传 {MAX_FILES} 个文件。")
     return cleaned
 
 
-def attach_files_to_message(message: str, files: list[dict[str, str]], *, for_gate: bool = False) -> str:
+def collect_file_images(files: list[dict[str, Any]] | None) -> list[str]:
+    images: list[str] = []
+    for item in files or []:
+        images.extend(item.get("images") or [])
+    return images
+
+
+def attach_files_to_message(message: str, files: list[dict[str, Any]], *, for_gate: bool = False) -> str:
     text = (message or "").strip()
     if not files:
         return text
     limit = MAX_GATE_CHARS if for_gate else MAX_TEXT_CHARS
     blocks = [text] if text else []
     for item in files:
-        body = item["text"][:limit]
-        blocks.append(f"[附件 {item['name']}]\n{body}")
+        body = str(item.get("text") or "")[:limit].strip()
+        if body:
+            blocks.append(f"[附件 {item['name']}]\n{body}")
+        elif item.get("images"):
+            blocks.append(
+                f"[附件 {item['name']}]\n这份 PDF 没有可提取文字，已转为页面图片，请直接阅读图片中的题目。"
+            )
+        else:
+            blocks.append(f"[附件 {item['name']}]")
     return "\n\n".join(blocks).strip()
 
 
@@ -163,16 +185,86 @@ def _extract_text(name: str, raw: bytes) -> str:
     if ext in PDF_EXTENSIONS:
         try:
             reader = PdfReader(BytesIO(raw))
-            pages = [(page.extract_text() or "") for page in reader.pages]
+            if reader.is_encrypted:
+                reader.decrypt("")
+            pages = [_extract_pdf_page_text(page) for page in reader.pages]
         except Exception as exc:
-            raise ValueError(f"Could not read PDF: {name}") from exc
-        return "\n".join(pages).strip()
+            raise ValueError(f"无法读取 PDF：{name}") from exc
+        return "\n".join(page for page in pages if page).strip()
     for encoding in ("utf-8", "utf-8-sig", "gb18030"):
         try:
             return raw.decode(encoding)
         except UnicodeDecodeError:
             continue
-    raise ValueError(f"{name} is not a readable text file.")
+    raise ValueError(f"{name} 不是可读的文本文件。")
+
+
+def _extract_pdf_page_text(page: Any) -> str:
+    candidates: list[str] = []
+    for kwargs in ({}, {"extraction_mode": "layout"}, {"extraction_mode": "plain"}):
+        try:
+            text = page.extract_text(**kwargs) or ""
+        except Exception:
+            continue
+        cleaned = text.strip()
+        if cleaned:
+            candidates.append(cleaned)
+    return max(candidates, key=len) if candidates else ""
+
+
+def _pdf_page_images(name: str, raw: bytes) -> list[str]:
+    images = _render_pdf_pages(raw)
+    if images:
+        return images
+    return _extract_pdf_embedded_images(raw)
+
+
+def _render_pdf_pages(raw: bytes) -> list[str]:
+    images: list[str] = []
+    try:
+        document = pdfium.PdfDocument(raw)
+    except Exception:
+        return []
+    try:
+        page_count = min(len(document), MAX_PDF_PAGES)
+        for index in range(page_count):
+            page = document[index]
+            bitmap = page.render(scale=1.6)
+            pil_image = bitmap.to_pil()
+            images.append(_image_to_data_url(pil_image))
+    except Exception:
+        return images
+    finally:
+        document.close()
+    return images
+
+
+def _extract_pdf_embedded_images(raw: bytes) -> list[str]:
+    images: list[str] = []
+    try:
+        reader = PdfReader(BytesIO(raw))
+        if reader.is_encrypted:
+            reader.decrypt("")
+        for page in reader.pages:
+            for image in page.images:
+                try:
+                    pil_image = Image.open(BytesIO(image.data))
+                    images.append(_image_to_data_url(pil_image))
+                except Exception:
+                    continue
+                if len(images) >= MAX_PDF_PAGES:
+                    return images
+    except Exception:
+        return images
+    return images
+
+
+def _image_to_data_url(image: Image.Image) -> str:
+    converted = image.convert("RGB")
+    buffer = BytesIO()
+    converted.save(buffer, format="JPEG", quality=72)
+    payload = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{payload}"
 
 
 def _encode_file(name: str, text: str, mime: str) -> dict[str, str]:

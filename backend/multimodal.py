@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-MAX_IMAGES = 4
+MAX_IMAGES = 8
 MAX_IMAGE_CHARS = 6_000_000
 IMAGE_GEN_RE = re.compile(
     r"(生成|画|绘制|做).{0,24}(图片|图像|插图|照片)|"

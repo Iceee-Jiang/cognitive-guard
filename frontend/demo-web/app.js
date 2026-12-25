@@ -15,7 +15,7 @@ const sessionId = `web-${Date.now()}`;
 const pendingImages = [];
 const pendingFiles = [];
 const MAX_FILES = 4;
-const MAX_FILE_BYTES = 1500000;
+const MAX_FILE_BYTES = 8000000;
 const ALLOWED_FILE_EXT = new Set([
   ".txt", ".md", ".py", ".json", ".csv", ".html", ".css", ".js", ".ts",
   ".java", ".c", ".cpp", ".h", ".tex", ".xml", ".yaml", ".yml", ".sql",
@@ -206,7 +206,7 @@ function fileExtension(name) {
 async function addFiles(fileList) {
   const files = [...fileList].filter((file) => file.type.startsWith("image/"));
   for (const file of files) {
-    if (pendingImages.length >= 4) break;
+    if (pendingImages.length >= 8) break;
     pendingImages.push(await readFileAsDataUrl(file));
   }
   renderImagePreview();
@@ -221,7 +221,7 @@ async function addUploads(fileList) {
       continue;
     }
     if (file.size > MAX_FILE_BYTES) {
-      addBubble("assistant", `${file.name} 超过 1.5MB，请换一个更小的文件。`);
+      addBubble("assistant", `${file.name} 超过 8MB，请换一个更小的文件。`);
       continue;
     }
     pendingFiles.push({
@@ -312,7 +312,8 @@ formEl.addEventListener("submit", async (event) => {
     );
     renderDecision(data);
     const historyText = data.resolved_message || message || fallbackText;
-    history.push({ role: "user", content: buildUserContent(historyText, images) });
+    const historyImages = data.input_images && data.input_images.length ? data.input_images : images;
+    history.push({ role: "user", content: buildUserContent(historyText, historyImages) });
     history.push({ role: "assistant", content: data.reply || "" });
   } catch (error) {
     addBubble("assistant", "请求失败，请确认后端已经启动。");

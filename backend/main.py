@@ -17,6 +17,7 @@ from backend.model_client import ModelClient, ModelClientError
 from backend.files import (
     attach_files_to_message,
     build_returned_files,
+    collect_file_images,
     is_file_generation_request,
     mock_returned_file,
     validate_files,
@@ -30,6 +31,7 @@ from backend.pdf_summary import (
     render_summary_pdf,
 )
 from backend.multimodal import (
+    MAX_IMAGES,
     build_user_content,
     is_image_generation_request,
     validate_images,
@@ -87,8 +89,8 @@ def health() -> HealthResponse:
 @app.post("/api/v1/gate/evaluate", response_model=GateDecision)
 def evaluate_gate(payload: GateEvaluateRequest) -> GateDecision:
     try:
-        images = validate_images(payload.images)
         files = validate_files([item.model_dump() for item in payload.files])
+        images = _merge_input_images(payload.images, files)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not payload.message.strip() and not images and not files:
@@ -117,10 +119,11 @@ def chat(payload: ChatRequest) -> ChatResponse:
     instruction = None
     resolved_message = payload.message
     returned_files: list[dict] = []
+    images: list[str] = []
 
     try:
-        images = validate_images(payload.images)
         files = validate_files([item.model_dump() for item in payload.files])
+        images = _merge_input_images(payload.images, files)
         if not payload.message.strip() and not images and not files:
             raise HTTPException(status_code=400, detail="Message, image, or file is required.")
         resolved_message = attach_files_to_message(payload.message, files)
@@ -201,6 +204,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
         latency_ms=latency_ms,
         resolved_message=resolved_message,
         files=returned_files,
+        input_images=images,
     )
     event_logger.write(
         {
@@ -210,13 +214,18 @@ def chat(payload: ChatRequest) -> ChatResponse:
             "override": payload.override,
             "override_reason": payload.override_reason,
             "message": payload.message,
-            "image_count": len(payload.images),
+            "image_count": len(images),
             "file_count": len(payload.files),
             "policy": policy.model_dump() if policy else None,
             "latency_ms": latency_ms,
         }
     )
     return response
+
+
+def _merge_input_images(user_images: list[str], files: list[dict]) -> list[str]:
+    merged = [*collect_file_images(files), *(user_images or [])]
+    return validate_images(merged[:MAX_IMAGES])
 
 
 def _reply_model(message: str) -> str:

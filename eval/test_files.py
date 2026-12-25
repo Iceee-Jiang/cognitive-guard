@@ -6,6 +6,11 @@ import base64
 import unittest
 from unittest.mock import patch
 
+from io import BytesIO
+
+from PIL import Image, ImageDraw
+from reportlab.pdfgen.canvas import Canvas
+
 from backend.files import (
     attach_files_to_message,
     build_returned_files,
@@ -24,6 +29,21 @@ def _data_url(text: str, mime: str = "text/plain") -> str:
     return f"data:{mime};base64,{payload}"
 
 
+def _image_only_pdf_data_url() -> str:
+    image = Image.new("RGB", (640, 360), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((40, 150), "Homework 3: chain rule", fill="black")
+    image_buffer = BytesIO()
+    image.save(image_buffer, format="PNG")
+    image_buffer.seek(0)
+    pdf_buffer = BytesIO()
+    canvas = Canvas(pdf_buffer)
+    canvas.drawInlineImage(Image.open(image_buffer), 40, 400, width=480, height=270)
+    canvas.save()
+    payload = base64.b64encode(pdf_buffer.getvalue()).decode("ascii")
+    return f"data:application/pdf;base64,{payload}"
+
+
 class FileHelperTests(unittest.TestCase):
     def test_validate_and_attach_text_file(self):
         files = validate_files(
@@ -34,6 +54,17 @@ class FileHelperTests(unittest.TestCase):
         attached = attach_files_to_message("请总结这个文件", files)
         self.assertIn("[附件 notes.txt]", attached)
         self.assertIn("分部积分公式", attached)
+
+    def test_image_only_pdf_is_rendered_to_pages(self):
+        files = validate_files(
+            [{"name": "homework3.pdf", "mime": "application/pdf", "data": _image_only_pdf_data_url()}]
+        )
+        self.assertEqual(files[0]["name"], "homework3.pdf")
+        self.assertTrue(files[0]["images"])
+        self.assertTrue(files[0]["images"][0].startswith("data:image/jpeg;base64,"))
+        attached = attach_files_to_message("详细解答一下这个作业", files)
+        self.assertIn("[附件 homework3.pdf]", attached)
+        self.assertIn("页面图片", attached)
 
     def test_reject_unsupported_type(self):
         with self.assertRaises(ValueError):
@@ -93,6 +124,25 @@ class FileApiTests(unittest.TestCase):
             self.assertIn("[附件 notes.txt]", body["resolved_message"])
             self.assertIn("今天学习了链式法则。", body["resolved_message"])
             self.assertEqual(body["files"], [])
+
+            scanned = http.post(
+                "/api/v1/chat",
+                json={
+                    "message": "详细解答一下这个作业",
+                    "mode": "raw",
+                    "files": [
+                        {
+                            "name": "homework3.pdf",
+                            "mime": "application/pdf",
+                            "data": _image_only_pdf_data_url(),
+                        }
+                    ],
+                },
+            )
+            self.assertEqual(scanned.status_code, 200)
+            scanned_body = scanned.json()
+            self.assertIn("[附件 homework3.pdf]", scanned_body["resolved_message"])
+            self.assertTrue(scanned_body["input_images"])
 
             generated = http.post(
                 "/api/v1/chat",

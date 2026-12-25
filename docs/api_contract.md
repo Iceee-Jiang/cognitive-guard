@@ -34,10 +34,10 @@ Returns a Gate Decision object matching `schemas/gate_decision_schema.json`.
 ```
 
 `images` is an optional list of image data URLs or http(s) links.
-`files` is an optional list of `{name, mime, data}` objects. `data` is a data URL or plain text. Supported uploads are common text files and PDF.
+`files` is an optional list of `{name, mime, data}` objects. `data` is a data URL or plain text. Supported uploads are common text files and PDF. If a PDF has no extractable text, the backend renders its pages as images for the Gate and main model.
 
 `mode` is `guard` or `raw`.
 
-Response includes `reply`, `gate_decision`, `policy`, `injected_instruction`, `mock_mode`, `latency_ms`, `resolved_message`, and `files`.
+Response includes `reply`, `gate_decision`, `policy`, `injected_instruction`, `mock_mode`, `latency_ms`, `resolved_message`, `files`, and `input_images`.
 When the user asks to generate, export, or download a file and the turn is L0 or raw mode, `files` contains downloadable `{name, mime, data}` objects.
 When the user asks to summarize the current learning conversation as a PDF, the main model writes the summary and `files` contains `learning-summary.pdf`.

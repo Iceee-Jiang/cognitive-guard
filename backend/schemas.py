@@ -95,6 +95,7 @@ class ChatResponse(BaseModel):
     error: str | None = None
     resolved_message: str | None = None
     files: list[ReturnedFile] = Field(default_factory=list)
+    input_images: list[str] = Field(default_factory=list)
 
 
 class HealthResponse(BaseModel):
