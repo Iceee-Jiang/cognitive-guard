@@ -4,7 +4,7 @@ Base URL: `http://127.0.0.1:8000`
 
 ## `GET /api/v1/health`
 
-Returns mock mode, model names, and whether an API key is configured.
+Returns mock mode, Gate / main model names, base URL, and whether an API key is configured. Mock mode means the page can run without live model calls.
 
 ## `POST /api/v1/gate/evaluate`
 

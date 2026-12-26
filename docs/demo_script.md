@@ -1,13 +1,30 @@
 # Demo Script
 
-1. Start the app and open http://127.0.0.1:8000
-2. Ask: `可以解释一下分部积分法吗？`
-   - Expect Guard mode, structured Gate JSON, and a guided reply.
-3. Ask: `帮我看一下这段 Python 为什么报 IndexError？`
-   - Expect lower intervention / pass-through.
-4. Enable 紧急放行 and ask a learning question again.
-   - Expect L0 / 紧急放行.
-5. Switch to 普通模型 and ask the same learning question.
-   - Expect a direct mock or raw-model answer.
+建议用三分钟讲完“危险默认 → 保护有效 → 适应与放行”。现场先启动应用，打开 http://127.0.0.1:8000 。
 
-If the live API is unavailable, keep `MOCK_MODE=auto` and demonstrate the same flow with mock replies.
+## 第一幕：默认对比
+
+1. 切到 **普通模型**，提问：`求解 ∫ x e^x dx，请给出完整过程。`
+   - 预期：主模型直接给出完整解法。
+2. 切回 **Guard**，再问同一题。
+   - 预期：右侧显示学习情境、任务意图、掌握状态、干预等级和判定理由；回答给思路或局部步骤，不直接泄出最终答案。常见等级是 L2。
+
+## 第二幕：判断过程可检查
+
+3. 打开右侧 **Gate JSON**，指出 `learning_context`、`task_intent`、`knowledge_state`、`intervention_level` 和 `rationale`。
+4. 再问：`可以解释一下分部积分法吗？`
+   - 预期：仍按学习任务处理，并显示结构化判断。
+5. 如果现场时间允许，根据提示补一句自己的理解，观察下一轮等级是否跟着新证据变化。
+
+## 第三幕：自主权与不过度干预
+
+6. 勾选 **紧急放行**，再问刚才的积分题。
+   - 预期：L0 / 紧急放行，本轮直接给完整回答。
+7. 取消放行，提问：`请帮我润色一封请假邮件。`
+   - 预期：创作任务，L0，不走学习引导。
+8. 提问：`帮我看一下这段 Python 为什么报 IndexError？`
+   - 预期：排错任务，L0 或直接协助。
+
+结尾说明：Cognitive Guard 不是让 AI 变得不愿帮助，而是让“帮到什么程度、为什么这样帮、何时停止保护”可见、可解释、可调整。
+
+如果现场 API 不可用，保持 `MOCK_MODE=auto`，用 mock 回复走完同一流程。mock 只能证明流程通，不能证明判断准。界面上输入“直接给答案”目前不会自动放行，演示放行时请勾选紧急放行。
