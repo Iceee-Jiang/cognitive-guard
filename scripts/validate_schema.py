@@ -1,4 +1,4 @@
-"""Validate smoke, demo, and temporary JSONL files against the benchmark schema."""
+"""Validate smoke, demo, temporary, and optional v1.0 JSONL files against the benchmark schema."""
 
 from __future__ import annotations
 
@@ -15,11 +15,18 @@ FILES = [
     ROOT / "datasets" / "benchmark" / "demo_cases.jsonl",
     ROOT / "datasets" / "benchmark" / "temp_small.jsonl",
 ]
+OPTIONAL_FILES = [
+    ROOT / "datasets" / "benchmark" / "v1.0" / "01_数据" / "cognitive_guard_benchmark_v1.0.jsonl",
+    ROOT / "datasets" / "benchmark" / "v1.0" / "07_Demo子集" / "demo_cases_v1.0.jsonl",
+    ROOT / "datasets" / "benchmark" / "v1.0" / "06_建议分组" / "train.jsonl",
+    ROOT / "datasets" / "benchmark" / "v1.0" / "06_建议分组" / "validation.jsonl",
+    ROOT / "datasets" / "benchmark" / "v1.0" / "06_建议分组" / "test.jsonl",
+]
 
 
 def main() -> None:
     errors = 0
-    for path in FILES:
+    for path in [*FILES, *[item for item in OPTIONAL_FILES if item.exists()]]:
         with path.open(encoding="utf-8") as handle:
             for index, line in enumerate(handle, start=1):
                 if not line.strip():
@@ -30,7 +37,9 @@ def main() -> None:
                     print(f"{path.name}:{index}: {error.message}")
     if errors:
         raise SystemExit(f"{errors} schema error(s)")
+    checked = [path.name for path in [*FILES, *[item for item in OPTIONAL_FILES if item.exists()]]]
     print("All checked cases match benchmark_case_schema.json")
+    print("Checked: " + ", ".join(checked))
 
 
 if __name__ == "__main__":

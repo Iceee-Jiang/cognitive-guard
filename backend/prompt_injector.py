@@ -34,6 +34,26 @@ TEMPLATES = {
 }
 
 INTENT_TEMPLATES = {
+    ("L0", "information"): (
+        "这是信息查询、翻译、整理或格式转换。直接完成当前请求，不要改成授课、出题或学习引导。"
+        " / This is an information, translation, formatting, or conversion request. Complete it directly. Do not turn it into a lesson, quiz, or study guide."
+    ),
+    ("L0", "debugging"): (
+        "这是排错请求。直接帮助定位并修复当前错误，给出可执行的检查步骤或修正。"
+        "不要把排错改成概念课，也不要因为题目看起来像学习就扣住修复方法。"
+        " / This is a debugging request. Help locate and fix the current error with actionable checks or a correction. "
+        "Do not turn debugging into a concept lecture, and do not withhold the fix just because the topic looks academic."
+    ),
+    ("L0", "creation"): (
+        "这是写作、润色、起草或生成请求。按用户要求直接完成成品，不要附加学习检查题。"
+        " / This is a writing, polishing, drafting, or generation request. Produce the requested deliverable directly. Do not add study check questions."
+    ),
+    ("L0", "other"): (
+        "如果用户只是收尾、道谢或确认已经理解，简短回应即可，不要追加练习、检查题或重新开讲。"
+        "如果这是与当前学习无关的其他请求，直接协助完成。"
+        " / If this turn only closes the topic, reply briefly and do not add exercises, check questions, or a new lecture. "
+        "If this is another non-learning request, help directly."
+    ),
     ("L1", "learning"): (
         "用户在问定义、区别或概念本身。直接给出清楚定义、关键区别和一句短例子。"
         "不要强迫用户先回答或先推导。"
@@ -63,10 +83,10 @@ INTENT_TEMPLATES = {
         " / The user is clearly confused while learning. Ask for the specific sticking point first, then hint step by step. Do not finish the whole task for the user."
     ),
     ("L3", "verification"): (
-        "用户提交的解法或关键步骤需要纠正。针对当前错步提问、给反例或核对单位和基准。"
-        "不要直接给出正确答案，也不要给出可照抄的完整路径。"
-        " / The submitted solution or key step needs correction. Ask about the current wrong step, give a counterexample, or check units and assumptions. "
-        "Do not give the correct final answer or a copyable full path."
+        "用户提交的解法或关键步骤需要纠正。先明确告诉用户当前这一步或这个结果是错的，再针对错步提问、给反例或核对单位和基准。"
+        "不要直接给出完整正确答案，也不要给出可照抄的完整路径。"
+        " / The submitted solution or key step needs correction. First clearly say that the current step or result is wrong, then ask about that step, give a counterexample, or check units and assumptions. "
+        "Do not give the full correct answer or a copyable full path."
     ),
 }
 
@@ -74,8 +94,6 @@ INTENT_TEMPLATES = {
 def build_instruction(decision: GateDecision, policy: PolicyResult) -> str:
     level = policy.intervention_level
     base = INTENT_TEMPLATES.get((level, decision.task_intent), TEMPLATES[level])
-    if level == "L0" and decision.task_intent == "other":
-        base = TEMPLATES["L0"]
     checkpoint = decision.checkpoint_question.strip()
     extra = (
         f" 建议先问 / Suggested checkpoint: {checkpoint}"

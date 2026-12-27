@@ -1,4 +1,4 @@
-"""Compute simple Gate metrics from prediction JSONL."""
+"""Compute simple Gate and policy metrics from prediction JSONL."""
 
 from __future__ import annotations
 
@@ -18,10 +18,11 @@ def load_jsonl(path: Path) -> list[dict]:
     return rows
 
 
-def accuracy(rows: list[dict], field: str) -> float:
+def accuracy(rows: list[dict], field: str, pred_field: str | None = None) -> float:
     if not rows:
         return 0.0
-    hits = sum(1 for row in rows if row["pred"].get(field) == row["gold"].get(field))
+    key = pred_field or field
+    hits = sum(1 for row in rows if row["pred"].get(key) == row["gold"].get(field))
     return hits / len(rows)
 
 
@@ -32,13 +33,25 @@ def main() -> None:
     args = parser.parse_args()
 
     rows = load_jsonl(Path(args.pred))
+    policy_field = (
+        "policy_intervention_level"
+        if rows and "policy_intervention_level" in rows[0]["pred"]
+        else "intervention_level"
+    )
     metrics = {
         "n": len(rows),
         "task_intent_accuracy": accuracy(rows, "task_intent"),
         "learning_context_accuracy": accuracy(rows, "learning_context"),
         "knowledge_state_accuracy": accuracy(rows, "knowledge_state"),
-        "intervention_accuracy": accuracy(rows, "intervention_level"),
-        "pred_levels": dict(Counter(row["pred"].get("intervention_level") for row in rows)),
+        "explicit_student_status_accuracy": accuracy(rows, "explicit_student_status"),
+        "gate_intervention_accuracy": accuracy(rows, "intervention_level"),
+        "intervention_accuracy": accuracy(rows, "intervention_level", policy_field),
+        "should_guide_accuracy": accuracy(
+            rows,
+            "should_guide",
+            "policy_should_guide" if rows and "policy_should_guide" in rows[0]["pred"] else "should_guide",
+        ),
+        "pred_levels": dict(Counter(row["pred"].get(policy_field) for row in rows)),
     }
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

@@ -13,7 +13,10 @@ datasets/
     train.jsonl
     validation.jsonl
     test.jsonl
+    v1.0/              # local 201-case reviewed package; gitignored
 ```
+
+The reviewed v1.0 package is copied to `datasets/benchmark/v1.0/`. Use `01_数据/cognitive_guard_benchmark_v1.0.jsonl` as the main eval file and `03_运行输入/runtime_inputs_v1.0.csv` for `override_manual`. Do not push this folder to the public repo. Run steps are in `docs/benchmark_v1.0.md`.
 
 ## Label rules
 

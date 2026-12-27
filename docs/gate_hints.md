@@ -2,7 +2,7 @@
 
 基线为 PR #3 合入后的 92edd33。这个版本保持六种任务意图、四级干预和现有接口。先看当前请求，再看相关历史，最后由 Policy Engine 根据放行按钮决定实际等级。
 
-在 backend/gate_agent.py 中维护五组 HINTS。模型不可用或返回不合格时，Gate 走本地规则。自查检测还参与模型输出的后处理。接口、模型配置和放行按钮保持原样。
+在 backend/gate_agent.py 中维护五组 HINTS。模型可用时，系统提示词会先区分 learning、verification、information、debugging、creation、other，再给 L0–L3。模型不可用或返回不合格时，Gate 走本地规则。自查检测还参与模型输出的后处理。接口、模型配置和放行按钮保持原样。主模型注入指令见 `backend/prompt_injector.py`，L0 的信息查询、排错、创作和收尾也分开写。
 
 | 词表 | 正例 | 需要区分的情况 |
 | --- | --- | --- |

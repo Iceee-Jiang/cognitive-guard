@@ -21,6 +21,9 @@ eval/results/*.json
 eval/results/*.jsonl
 !eval/results/.gitkeep
 
+# v1.0 benchmark contains restricted third-party dialogues. Keep it local.
+datasets/benchmark/v1.0/
+
 # OS / editor
 .DS_Store
 Thumbs.db

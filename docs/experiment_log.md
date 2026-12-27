@@ -110,12 +110,23 @@
 
 这 20 条复测结果写在本地 `eval/results/review20_gate.json`。它只用于校准，不写入正式项目结论。
 
+## 2026-12-27 下午：合入 v1.0，并按意图拆开判断提示词
+
+另一组提交了复核后的 `CognitiveGuard_v1.0_提交包`，共 201 条。本机已把它复制到 `datasets/benchmark/v1.0/`，Schema 检查通过。因为其中 Google Education Dialogue 50 条许可未解决，这个文件夹只留在本机，不推到公开 GitHub。
+
+同时做了两处代码区分：
+
+- Gate 系统提示词增加六种 `task_intent` 的判断说明，先定意图，再按意图给 L0–L3。
+- Prompt Injector 为 information、debugging、creation、other 增加单独的 L0 中英指令；verification 的 L3 改为先明确告知错误，再诊断引导。
+
+组员评测步骤写在 `docs/benchmark_v1.0.md`。完整 201 条真实 Gate 评测还没跑，所以这里不写正式分数。
+
 ## 当前还没做完的事
 
-- 正式测试集到位并完成人工复核前，不把临时分数写成比赛结论。
+- v1.0 已合入本机，但完整真实评测还没跑，不把临时分数写成比赛结论。
 - 错解识别、课堂轻核对、学习中的“直接讲事实”还要继续改。
 - 公开评委链接仍受演示部署和 Key 使用规则限制。
-- 回答层有没有泄漏完整答案，还没有在复核后的测试集上正式统计。
+- 回答层有没有泄漏完整答案，还没有在 v1.0 上正式统计。
 
 ## 相关文件
 
@@ -123,4 +134,5 @@
 - 当前判定规则：`docs/decision_rules.md`
 - 项目说明：`docs/project_description.md`
 - 临时小测试集说明：`docs/temp_small_testset.md`
+- v1.0 本地评测说明：`docs/benchmark_v1.0.md`
 - Gate 离线回归说明：`docs/gate_hints.md`
