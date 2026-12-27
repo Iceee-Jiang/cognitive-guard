@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cognitive Guard Demo</title>
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="/static/styles.css?v=pdf2" />
+    <link rel="stylesheet" href="/static/styles.css?v=history1" />
   </head>
   <body>
     <div class="page">
@@ -39,6 +39,16 @@
         <button id="summary-btn" type="button" class="ghost">生成学习总结 PDF</button>
         <button id="reset-btn" type="button" class="ghost">清空对话</button>
       </section>
+
+      <div class="workspace">
+      <aside class="panel history-panel">
+        <div class="history-head">
+          <h2>历史对话</h2>
+          <button id="new-chat-btn" type="button" class="ghost">新对话</button>
+        </div>
+        <p class="muted history-hint">清空后，之前的对话会留在这里，点开就能继续。</p>
+        <div id="history-list" class="history-list"></div>
+      </aside>
 
       <main class="layout">
         <section class="panel chat-panel">
@@ -83,11 +93,12 @@
           <pre id="gate-json">{}</pre>
         </aside>
       </main>
+      </div>
     </div>
     <script src="/static/vendor/marked.min.js"></script>
     <script src="/static/vendor/purify.min.js"></script>
     <script src="/static/vendor/katex/katex.min.js"></script>
     <script src="/static/vendor/katex/contrib/auto-render.min.js"></script>
-    <script src="/static/app.js?v=pdf2"></script>
+    <script src="/static/app.js?v=history2"></script>
   </body>
 </html>

@@ -62,8 +62,68 @@ select, textarea, button {
 select, button { padding: 8px 12px; }
 button { background: var(--accent); color: var(--accent-ink); border: 0; cursor: pointer; font-weight: 700; }
 button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-.layout { align-items: stretch; flex: 1; min-height: 50vh; }
+.workspace { display: flex; gap: 16px; align-items: stretch; flex: 1; min-height: 50vh; }
+.layout { align-items: stretch; flex: 1; min-height: 50vh; min-width: 0; }
 .panel { padding: 16px; }
+.history-panel {
+  flex: 0 0 240px;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  min-height: 50vh;
+  overflow: hidden;
+}
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.history-head h2, .side-panel h2 { margin: 0; font-size: 18px; }
+.history-hint { margin: 0 0 12px; font-size: 13px; line-height: 1.45; }
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  flex: 1;
+}
+.history-empty { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.history-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: start;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  text-align: left;
+  cursor: pointer;
+}
+.history-item.active {
+  border-color: var(--accent);
+  background: #f8efe3;
+}
+.history-item strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.history-item span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.history-delete {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
 .chat-panel {
   flex: 1 1 50%;
   width: 50%;
@@ -163,11 +223,13 @@ pre {
   font-size: 12px;
   color: #4a3d30;
 }
-@media (max-width: 640px) {
-  .topbar, .layout, .toolbar { flex-direction: column; }
-  .chat-panel, .side-panel {
+@media (max-width: 980px) {
+  .workspace, .layout, .topbar, .toolbar { flex-direction: column; }
+  .history-panel, .chat-panel, .side-panel {
     width: 100%;
     max-width: 100%;
+    flex-basis: auto;
   }
+  .history-panel { min-height: 180px; max-height: 240px; }
   .chat-panel { min-height: 50vh; }
 }

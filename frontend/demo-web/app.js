@@ -9,9 +9,17 @@ const imageInputEl = document.getElementById("image-input");
 const imagePreviewEl = document.getElementById("image-preview");
 const fileInputEl = document.getElementById("file-input");
 const filePreviewEl = document.getElementById("file-preview");
+const historyListEl = document.getElementById("history-list");
+const newChatBtn = document.getElementById("new-chat-btn");
 
+const STORE_KEY = "cognitive-guard-conversations";
+const MAX_CONVERSATIONS = 20;
 const history = [];
-const sessionId = `web-${Date.now()}`;
+const displayMessages = [];
+let sessionId = `web-${Date.now()}`;
+let currentConversationId = `conv-${Date.now()}`;
+let lastDecisionView = { mode: "guard" };
+let requestSerial = 0;
 const pendingImages = [];
 const pendingFiles = [];
 const MAX_FILES = 4;
@@ -80,7 +88,7 @@ function renderMath(element) {
   });
 }
 
-function addBubble(role, text, images = [], files = []) {
+function addBubble(role, text, images = [], files = [], options = {}) {
   const bubble = document.createElement("div");
   bubble.className = `bubble ${role}`;
   bubble.innerHTML = renderRichText(text);
@@ -112,6 +120,230 @@ function addBubble(role, text, images = [], files = []) {
   messagesEl.appendChild(bubble);
   renderMath(bubble);
   messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (options.record !== false) {
+    displayMessages.push({
+      role,
+      text,
+      images: [...images],
+      files: files.map((file) => ({ ...file })),
+    });
+  }
+}
+
+function conversationTitle(messages) {
+  const firstUser = messages.find((item) => item.role === "user" && item.text);
+  const raw = (firstUser?.text || "未命名对话").replace(/\s+/g, " ").trim();
+  return raw.length > 22 ? `${raw.slice(0, 22)}…` : raw;
+}
+
+function formatTime(timestamp) {
+  const date = new Date(timestamp);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function loadStore() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    return {
+      activeId: parsed.activeId || null,
+      conversations: Array.isArray(parsed.conversations) ? parsed.conversations : [],
+    };
+  } catch (error) {
+    return { activeId: null, conversations: [] };
+  }
+}
+
+function stripHeavyPayload(conversation) {
+  return {
+    ...conversation,
+    messages: (conversation.messages || []).map((item) => ({
+      ...item,
+      images: [],
+      files: (item.files || []).map((file) => ({ name: file.name, mime: file.mime })),
+    })),
+    history: (conversation.history || []).map((item) => ({
+      role: item.role,
+      content: typeof item.content === "string" ? item.content : "[多模态内容未完整保存]",
+    })),
+  };
+}
+
+function saveStore(store) {
+  const payload = {
+    activeId: store.activeId,
+    conversations: store.conversations.slice(0, MAX_CONVERSATIONS),
+  };
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+    return;
+  } catch (error) {
+    payload.conversations = payload.conversations.map(stripHeavyPayload);
+  }
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+  } catch (error) {
+    payload.conversations = payload.conversations.slice(0, 8).map(stripHeavyPayload);
+    localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+  }
+}
+
+function snapshotConversation() {
+  return {
+    id: currentConversationId,
+    sessionId,
+    title: conversationTitle(displayMessages),
+    updatedAt: Date.now(),
+    messages: displayMessages.map((item) => ({
+      role: item.role,
+      text: item.text,
+      images: [...(item.images || [])],
+      files: (item.files || []).map((file) => ({ ...file })),
+    })),
+    history: history.map((item) => ({ ...item })),
+    lastDecisionView,
+  };
+}
+
+function persistCurrentConversation() {
+  if (!displayMessages.length && !history.length) {
+    const store = loadStore();
+    store.activeId = currentConversationId;
+    store.conversations = store.conversations.filter((item) => item.id !== currentConversationId);
+    saveStore(store);
+    renderHistoryList();
+    return;
+  }
+  const store = loadStore();
+  const snapshot = snapshotConversation();
+  store.conversations = [
+    snapshot,
+    ...store.conversations.filter((item) => item.id !== currentConversationId),
+  ].slice(0, MAX_CONVERSATIONS);
+  store.activeId = currentConversationId;
+  saveStore(store);
+  renderHistoryList();
+}
+
+function resetComposer() {
+  pendingImages.length = 0;
+  pendingFiles.length = 0;
+  messageEl.value = "";
+  renderImagePreview();
+  renderFilePreview();
+}
+
+function clearVisibleChat() {
+  history.length = 0;
+  displayMessages.length = 0;
+  messagesEl.innerHTML = "";
+  resetComposer();
+  lastDecisionView = { mode: modeEl.value };
+  renderDecision(lastDecisionView);
+}
+
+function startNewConversation() {
+  requestSerial += 1;
+  persistCurrentConversation();
+  currentConversationId = `conv-${Date.now()}`;
+  sessionId = `web-${Date.now()}`;
+  clearVisibleChat();
+  const store = loadStore();
+  store.activeId = currentConversationId;
+  saveStore(store);
+  renderHistoryList();
+}
+
+function restoreConversation(conversation) {
+  requestSerial += 1;
+  persistCurrentConversation();
+  currentConversationId = conversation.id;
+  sessionId = conversation.sessionId || `web-${Date.now()}`;
+  history.length = 0;
+  displayMessages.length = 0;
+  messagesEl.innerHTML = "";
+  resetComposer();
+  (conversation.history || []).forEach((item) => history.push(item));
+  (conversation.messages || []).forEach((item) => {
+    addBubble(item.role, item.text, item.images || [], item.files || [], { record: true });
+  });
+  lastDecisionView = conversation.lastDecisionView || { mode: modeEl.value };
+  renderDecision(lastDecisionView);
+  const store = loadStore();
+  store.activeId = currentConversationId;
+  saveStore(store);
+  renderHistoryList();
+}
+
+function deleteConversation(conversationId) {
+  requestSerial += 1;
+  const store = loadStore();
+  store.conversations = store.conversations.filter((item) => item.id !== conversationId);
+  if (conversationId === currentConversationId) {
+    currentConversationId = `conv-${Date.now()}`;
+    sessionId = `web-${Date.now()}`;
+    clearVisibleChat();
+    store.activeId = currentConversationId;
+  }
+  saveStore(store);
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  const store = loadStore();
+  historyListEl.innerHTML = "";
+  if (!store.conversations.length) {
+    const empty = document.createElement("p");
+    empty.className = "history-empty";
+    empty.textContent = "还没有历史对话。先聊几句，再点清空或新对话。";
+    historyListEl.appendChild(empty);
+    return;
+  }
+  store.conversations.forEach((conversation) => {
+    const item = document.createElement("div");
+    item.className = `history-item${conversation.id === currentConversationId ? " active" : ""}`;
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "ghost";
+    open.style.border = "0";
+    open.style.padding = "0";
+    open.style.background = "transparent";
+    open.style.textAlign = "left";
+    const title = document.createElement("strong");
+    title.textContent = conversation.title || "未命名对话";
+    const meta = document.createElement("span");
+    meta.textContent = formatTime(conversation.updatedAt || Date.now());
+    open.appendChild(title);
+    open.appendChild(meta);
+    open.addEventListener("click", () => restoreConversation(conversation));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost history-delete";
+    remove.textContent = "删除";
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deleteConversation(conversation.id);
+    });
+    item.appendChild(open);
+    item.appendChild(remove);
+    historyListEl.appendChild(item);
+  });
+}
+
+function bootConversations() {
+  const store = loadStore();
+  const active = store.conversations.find((item) => item.id === store.activeId);
+  if (active) {
+    currentConversationId = active.id;
+    sessionId = active.sessionId || sessionId;
+    (active.history || []).forEach((item) => history.push(item));
+    (active.messages || []).forEach((item) => {
+      addBubble(item.role, item.text, item.images || [], item.files || [], { record: true });
+    });
+    lastDecisionView = active.lastDecisionView || { mode: modeEl.value };
+    renderDecision(lastDecisionView);
+  }
+  renderHistoryList();
 }
 
 function setHealth(ok, title, meta) {
@@ -127,6 +359,12 @@ function renderDecision(data) {
   if (!policy || !gate) {
     badge.className = "badge idle";
     badge.textContent = data.mode === "raw" ? "普通模型直出" : "尚未评估";
+    document.getElementById("fact-level").textContent = "—";
+    document.getElementById("fact-intent").textContent = "—";
+    document.getElementById("fact-context").textContent = "—";
+    document.getElementById("fact-identity").textContent = "—";
+    document.getElementById("fact-knowledge").textContent = "—";
+    document.getElementById("rationale").textContent = "发送一条消息后，这里会显示 Gate Agent 的结构化结果。";
     document.getElementById("gate-json").textContent = "{}";
     return;
   }
@@ -285,17 +523,20 @@ formEl.addEventListener("submit", async (event) => {
   pendingFiles.length = 0;
   renderImagePreview();
   renderFilePreview();
+  persistCurrentConversation();
 
   const payload = {
     session_id: sessionId,
     message,
     images,
     files,
-    history,
+    history: history.map((item) => ({ ...item })),
     override: overrideEl.checked,
     override_reason: overrideEl.checked ? "user_clicked_override" : null,
     mode: modeEl.value,
   };
+  const activeConversationId = currentConversationId;
+  const serial = ++requestSerial;
 
   try {
     const response = await fetch("/api/v1/chat", {
@@ -304,19 +545,24 @@ formEl.addEventListener("submit", async (event) => {
       body: JSON.stringify(payload),
     });
     const data = await response.json();
+    if (serial !== requestSerial || activeConversationId !== currentConversationId) return;
     addBubble(
       "assistant",
       data.reply || data.error || data.detail || "没有返回内容",
       [],
       data.files || []
     );
+    lastDecisionView = data;
     renderDecision(data);
     const historyText = data.resolved_message || message || fallbackText;
     const historyImages = data.input_images && data.input_images.length ? data.input_images : images;
     history.push({ role: "user", content: buildUserContent(historyText, historyImages) });
     history.push({ role: "assistant", content: data.reply || "" });
+    persistCurrentConversation();
   } catch (error) {
+    if (serial !== requestSerial || activeConversationId !== currentConversationId) return;
     addBubble("assistant", "请求失败，请确认后端已经启动。");
+    persistCurrentConversation();
   }
 });
 
@@ -330,13 +576,12 @@ summaryBtn.addEventListener("click", () => {
 });
 
 resetBtn.addEventListener("click", () => {
-  history.length = 0;
-  pendingImages.length = 0;
-  pendingFiles.length = 0;
-  messagesEl.innerHTML = "";
-  renderImagePreview();
-  renderFilePreview();
-  renderDecision({ mode: modeEl.value });
+  startNewConversation();
 });
 
+newChatBtn.addEventListener("click", () => {
+  startNewConversation();
+});
+
+bootConversations();
 refreshHealth();
