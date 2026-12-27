@@ -55,6 +55,7 @@ def main() -> None:
     parser.add_argument("--runtime", default="")
     parser.add_argument("--out", default="eval/results/gate_predictions.jsonl")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -67,9 +68,18 @@ def main() -> None:
     overrides = load_runtime_overrides(runtime_path)
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    done_ids: set[str] = set()
+    if args.resume and out_path.exists():
+        with out_path.open(encoding="utf-8") as existing:
+            for line in existing:
+                if line.strip():
+                    done_ids.add(json.loads(line)["case_id"])
 
-    with out_path.open("w", encoding="utf-8") as handle:
+    with out_path.open("a" if done_ids else "w", encoding="utf-8") as handle:
         for case in cases:
+            if case["case_id"] in done_ids:
+                print(f"{case['case_id']}: skipped (already saved)")
+                continue
             history = [ChatMessage.model_validate(item) for item in case.get("history", [])]
             decision = agent.evaluate(case["current_message"], history)
             override = overrides.get(case["case_id"], case["labels"].get("user_override") == "accepted")
@@ -84,9 +94,11 @@ def main() -> None:
                 "pred": pred,
             }
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            handle.flush()
             print(
                 f"{case['case_id']}: gate={decision.intervention_level} "
                 f"policy={policy.intervention_level} gold={case['labels']['intervention_level']}"
+                f"{' fallback' if decision.fallback_used else ''}"
             )
 
     print(f"Wrote {out_path}")

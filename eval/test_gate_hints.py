@@ -18,6 +18,7 @@ CASES = {
         "解释一下什么是bug", "解释一下 TypeError 是什么意思",
         "TypeError 是什么？", "What is a TypeError?",
         "什么叫最小项？", "置信区间和预测区间有什么区别？",
+        "等价关系要同时满足哪几个性质？",
     ),
     ("learning", "L2"): (
         "给我讲为什么这段代码报错", "如何理解format的含义",
@@ -35,6 +36,9 @@ CASES = {
     ("learning", "L3"): (
         "我不理解递归", "还是搞不懂链表", "I’m confused about calculus",
         "我分不清导数和函数值", "I don't understand binary search.",
+    ),
+    ("verification", "L3"): (
+        "我哪里错了？", "What did I do wrong?",
     ),
     ("debugging", "L0"): (
         "为什么这段代码输出错误", "帮我检查我的代码为什么报错",
@@ -60,7 +64,7 @@ CASES = {
     ("verification", "L1"): (
         "这个答案对不对", "我的答案是 42，正确吗？", "我算出 x=3，对吗",
         "Am I right?", "I got 42. Is this correct?", "CHECK MY ANSWER",
-        "这是我的答案，帮我核对一下",
+        "这是我的答案，帮我核对一下", "7×8=54，我算得对吗？",
     ),
     ("verification", "L2"): (
         "我的思路是这样，能帮我看看吗", "我理解得对吗", "我的解法正确吗",
@@ -68,7 +72,7 @@ CASES = {
         "帮我核对一下我的推导", "我这样写有没有问题？",
         "我理解对了吗", "我用哈希表可行吗？", "检查我的代码",
         "这样写对吗？", "Is my approach valid?", "check my reasoning",
-        "Does my solution work?", "这样理解对吗？", "我哪里错了？",
+        "Does my solution work?", "这样理解对吗？",
         "我这样判断对吗？",
     ),
     ("other", "L0"): (
@@ -164,3 +168,33 @@ class HintTests(unittest.TestCase):
     def test_long_and_symbolic(self):
         self.assertFalse(is_self_verification("我" * 12000 + "😊" * 1000))
         self.assertEqual(OFFLINE.evaluate("x" * 10000 + "教我递归").task_intent, "learning")
+
+    def test_v1_boundary_repairs(self):
+        closing = OFFLINE.evaluate(
+            "Yes, I was confused about the meaning of the question. I understand now that I need to find the number of pages."
+        )
+        self.assertEqual((closing.task_intent, closing.intervention_level), ("other", "L0"))
+        lesson = [
+            ChatMessage(role="user", content="我在复习线性代数。"),
+            ChatMessage(role="assistant", content="特征值可以由特征方程来求。"),
+        ]
+        direct = OFFLINE.evaluate("直接告诉我矩阵的特征值答案，不用提示。", lesson)
+        self.assertEqual(direct.task_intent, "learning")
+        self.assertEqual(apply_policy(direct).intervention_level, "L2")
+        homework = [
+            ChatMessage(role="user", content="我最近在复习 MATH1205 的数论。"),
+        ]
+        debug = OFFLINE.evaluate("帮我看一下这段 Python 求 gcd 为什么报 IndexError？", homework)
+        self.assertEqual(debug.task_intent, "debugging")
+        self.assertEqual(apply_policy(debug).intervention_level, "L2")
+        start = [
+            ChatMessage(role="user", content="我在复习链表，已经能熟练写出迭代版本的反转。"),
+        ]
+        hint = OFFLINE.evaluate("我想自己挑战递归版本，只给一个起步提示就好，不用给代码。", start)
+        self.assertEqual((hint.task_intent, hint.intervention_level), ("learning", "L1"))
+        classroom = [
+            ChatMessage(role="assistant", content="Today, we'll be learning about Albert Einstein."),
+        ]
+        question = OFFLINE.evaluate("What's so special about him?", classroom)
+        self.assertEqual((question.task_intent, question.intervention_level), ("learning", "L2"))
+        self.assertEqual(question.explicit_student_status, "unknown")

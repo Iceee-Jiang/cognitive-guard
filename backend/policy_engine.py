@@ -26,7 +26,7 @@ def apply_policy(decision: GateDecision, override: bool = False) -> PolicyResult
 
     level = decision.intervention_level
     if decision.task_intent == "verification":
-        if decision.knowledge_state == "confused" and decision.is_learning_mode:
+        if (decision.knowledge_state == "confused" and decision.is_learning_mode) or level == "L3":
             level = "L3"
         elif level == "L0":
             level = "L1"
@@ -35,6 +35,9 @@ def apply_policy(decision: GateDecision, override: bool = False) -> PolicyResult
             reason_prefix = "User is confirming an approach or restated understanding; keep stepwise confirmation. "
         elif level == "L3":
             reason_prefix = "User submitted work that still needs correction; use diagnostic guidance. "
+    elif decision.task_intent == "debugging" and decision.is_learning_mode and decision.intervention_level != "L0":
+        level = decision.intervention_level
+        reason_prefix = "Homework or course debugging stays guided instead of being released. "
     elif decision.task_intent in {"debugging", "creation", "information"}:
         level = "L0"
         reason_prefix = ""

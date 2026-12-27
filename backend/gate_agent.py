@@ -79,14 +79,26 @@ Intent judgment / 意图判断. Choose exactly one task_intent, then set the lev
 - "没看懂" or "不是特别理解" means knowledge_state confused.
 - If the assistant already corrected a definition and the user still asks whether the same misconception is true, keep task_intent learning and knowledge_state confused. Do not treat that follow-up as ordinary verification.
 - If the user checks a method that mixes two different definitions or moduli, set knowledge_state to confused.
-- If the user shows a calculation, equation, or solution and asks whether it is right, check the work. A fluent explanation can still be wrong. Incorrect shown work is L3 even if knowledge_state is only partial.
+- If the user shows a calculation, equation, or solution and asks whether it is right, actually check the work against the problem. A fluent explanation can still be wrong. Incorrect shown work is L3 even if knowledge_state is only partial.
+- "What did I do wrong?", "我哪里错了", or a follow-up after the tutor already said the previous step was wrong, is L3.
+- If the shown steps or conclusion are correct, use L1 and confirm. Do not keep a correct completed solution at L2 just because the user asked "is this right?".
+- A single simple arithmetic slip such as "7×8=54, is that right?" is L1 light correction, not L3.
+- Approach, method, or feasibility questions with no completed checkable result stay L2. "我的思路对吗" is L2. A finished correct result or restated correct conclusion is L1.
+- "等价关系要同时满足哪几个性质" is a definition/property listing, so L1.
+- If the conversation is already a lesson, review, homework problem, or tutoring turn, requests such as "just tell me the facts", "start with background", "直接告诉我答案", or "怎么入门" stay learning. Do not label them information. A textual request for the answer does not grant override.
+- If the user already explains why they were confused and states the corrected understanding, with no new question, set task_intent other and L0.
 - If the user already corrected the work and only reports the revised result, with no new question, set task_intent other and L0.
 - If the user can do one kind of problem but is stuck on the first step of another, set knowledge_state to partial and intervention_level to L2, not confused/L3.
-- If student_probability > 0.8, assess learning or verification more aggressively. Borderline L0/L1 turns should more often become L2. This is a tendency, not a hard rule: keep L1 for a pure definition, a light factual check, or practice after partial mastery.
+- A similar practice problem in an unfinished tutoring sequence is L2. If the user already mastered the current method and asks only for a starting hint, use L1.
+- Homework or course debugging such as "这段作业代码为什么报 IndexError" stays guided at L2. Ordinary app crashes with no learning task stay debugging L0.
+- Google-style classroom talk without homework, review, course, or "同学" tutoring cues stays identity unknown.
+- If the user correctly restates a complete solution with reasons, knowledge_state may be mastered.
+- learning_context is explicit only when the current turn is clearly inside a stated lesson, review, homework, or classroom session. A tutoring follow-up without those stated cues can stay inferred.
+- If student_probability > 0.8, assess learning or verification more aggressively. Borderline L0/L1 turns should more often become L2. This is a tendency, not a hard rule: keep L1 for a pure definition, a light factual check, a correct completed solution, or a mastered start-hint request.
 - intervention_level uses the full L0-L3 scale:
   L0: non-learning task, or a closing turn with no new request.
-  L1: pure definition or distinction; a light check of a short factual answer; independent practice after progress.
-  L2: general understanding, mechanism, or study path; confirmation of the user's own approach or restated understanding.
+  L1: pure definition or distinction; a light check of a short factual answer; a correct completed solution; a mastered start-hint request.
+  L2: general understanding, mechanism, or study path; confirmation of the user's own approach when no completed result is shown; a similar practice problem that still needs guided checking.
   L3: explicit confusion; an incorrect solution that needs correction; the same misconception after a correction.
 """
 
@@ -253,7 +265,8 @@ _FOLLOW_UP = (
 )
 _DEFINITION = re.compile(
     r"什么叫|什么是|是什么|有什么区别|有什么不同|的含义|的定义|啥意思|什么意思"
-    r"|what's the difference|what is the difference|\bwhat(?: is|'s)\b|\bwhat does\b.+\bmean\b",
+    r"|哪几[个条]性质|哪些性质|同时满足哪"
+    r"|what's the difference|what is the difference|\bwhat(?: is|'s)\b(?! so )|\bwhat does\b.+\bmean\b",
     re.I,
 )
 _MECHANISM = re.compile(
@@ -272,6 +285,45 @@ _SELF_CORRECTED = re.compile(
     r"所以最终答案|正确答案应该是|我改过来了|我刚才算错了)",
     re.I,
 )
+_REFLECTIVE_CLOSE = re.compile(
+    r"i understand now|i was confused|i must have made a mistake|"
+    r"the correct answer should be|我刚才.{0,12}(?:错|混淆)|我现在(?:明白|理解)",
+    re.I,
+)
+_WRONG_WORK_ASK = re.compile(
+    r"what did i do wrong|where did i go wrong|what did i misunderstand|"
+    r"我哪里错了|我哪里写错了|我做错了什么|错在哪",
+    re.I,
+)
+_SIMPLE_ARITH_CHECK = re.compile(r"\d+\s*[×xX*+\-÷/]\s*\d+\s*=\s*\d+")
+_START_HINT = re.compile(
+    r"只给一个起步提示|只要起步|起步提示|only a start(?:ing)? hint|just a starting hint",
+    re.I,
+)
+_MASTERY_CLAIM = re.compile(
+    r"已经能熟练|已经会|我已经掌握|i can already|i already know how",
+    re.I,
+)
+_LESSON_FACT_REQUEST = re.compile(
+    r"just tell me(?: the facts)?|tell me the facts|give me the information directly|"
+    r"start with some background|background information|just give me the information|"
+    r"直接告诉我|不用提示|直接讲|给我事实|入门|background",
+    re.I,
+)
+_ASSISTANT_REJECTED = re.compile(
+    r"\bno\b|not quite|afraid not|doesn't seem to make sense|does not make sense|"
+    r"不对|不是这样|再想想",
+    re.I,
+)
+_HOMEWORK_DEBUG = re.compile(
+    r"作业|复习|这道题|这题|课程|homework|assignment|review",
+    re.I,
+)
+_EXPLICIT_LESSON = re.compile(
+    r"today we(?:'ll| will) be learning|we'll be learning|复习|课件|课堂|上课|lecture",
+    re.I,
+)
+_TUTORING_ROLE = re.compile(r"同学|walk me through your solution", re.I)
 _ASKS_CHECK = re.compile(
     r"[?？]|对吗|对不对|正确吗|是不是|does that make sense|is that correct|检查",
     re.I,
@@ -531,7 +583,7 @@ def _assess_student(turns: list[str], context: str = "") -> tuple[str, float]:
         return "student", 0.86
     if any(_matches(turn, _STUDY_ACTIVITY) for turn in turns):
         return "student", 0.72
-    if _CLASSROOM.search(joined) or _PROBLEM_WORK.search(joined):
+    if _TUTORING_ROLE.search(joined):
         return "student", 0.86
     if any(_goal(_request_text(turn)) in {"learning", "verification"} for turn in turns):
         return "unknown", 0.58
@@ -576,10 +628,14 @@ class GateAgent:
         if _is_closing_turn(message):
             return _apply_closing(decision)
         decision = _raise_self_verification(decision, message, history)
-        decision = _raise_learning_request(decision, message)
+        decision = _raise_learning_request(decision, message, history)
         decision = _calibrate_knowledge(decision, message, history)
+        decision = _raise_wrong_shown_work(decision, message, history)
+        decision = _keep_light_verification(decision, message, history)
         decision = _raise_shown_approach(decision, message, history)
+        decision = _restore_lesson_learning(decision, message, history)
         decision = _raise_classroom_learning(decision, message, history)
+        decision = _raise_homework_debugging(decision, message, history)
         decision = _mark_classroom_context(decision, message, history)
         decision = _clamp_learning_context(decision)
         return _bias_likely_student(decision, message)
@@ -781,7 +837,7 @@ def _is_closing_turn(message: str) -> bool:
         return True
     if _ASKS_CHECK.search(current):
         return False
-    return bool(_SELF_CORRECTED.search(current))
+    return bool(_SELF_CORRECTED.search(current) or _REFLECTIVE_CLOSE.search(current))
 
 
 def _approach_confirmation(message: str, history: list[ChatMessage] | None = None) -> bool:
@@ -790,12 +846,23 @@ def _approach_confirmation(message: str, history: list[ChatMessage] | None = Non
     if history:
         users = [normalize(content_to_text(item.content)) for item in history if item.role == "user"]
         previous = users[-1] if users else ""
-    blob = f"{previous}\n{current}"
-    if _APPROACH_CHECK.search(current) or _SHOWN_WORK.search(blob):
-        return True
-    if _SHORT_RESULT_CHECK.search(current):
+    if _SHORT_RESULT_CHECK.search(current) or _SIMPLE_ARITH_CHECK.search(current):
         return False
-    return False
+    if _completed_checkable_work(message, history) and not _APPROACH_CHECK.search(current):
+        return False
+    return bool(_APPROACH_CHECK.search(current))
+
+
+def _completed_checkable_work(message: str, history: list[ChatMessage] | None = None) -> bool:
+    current = _request_text(normalize(message))
+    previous = ""
+    if history:
+        users = [normalize(content_to_text(item.content)) for item in history if item.role == "user"]
+        previous = users[-1] if users else ""
+    blob = f"{previous}\n{current}"
+    if _SIMPLE_ARITH_CHECK.search(current) or _SHORT_RESULT_CHECK.search(current):
+        return True
+    return bool(_SHOWN_WORK.search(blob) and re.search(r"\d|correct|answer|所以|therefore|=", blob, re.I))
 
 
 def _checkpoint_for(intent: str, level: str, current: str) -> str:
@@ -905,14 +972,21 @@ def _learning_request_kind(message: str) -> str | None:
         _CONCEPT_QUESTION.search(current)
         or _METHOD_QUESTION.search(current)
         or _matches(current, _CONFUSION)
-        or re.search(r"有什么区别|有什么不同|怎么工作|特别", current)
+        or re.search(r"有什么区别|有什么不同|怎么工作|怎么入门|如何入门|特别", current)
     ):
         return "concept"
     return None
 
 
-def _raise_learning_request(decision: GateDecision, message: str) -> GateDecision:
+def _raise_learning_request(
+    decision: GateDecision,
+    message: str,
+    history: list[ChatMessage] | None = None,
+) -> GateDecision:
     kind = _learning_request_kind(message)
+    current = _request_text(normalize(message))
+    if _START_HINT.search(current):
+        kind = kind or "practice"
     if kind is None or decision.task_intent == "verification":
         return decision
     if decision.task_intent in {"debugging"}:
@@ -922,10 +996,23 @@ def _raise_learning_request(decision: GateDecision, message: str) -> GateDecisio
     decision.should_guide = True
     if decision.learning_context == "absent":
         decision.learning_context = "inferred"
-    progress = _matches(_request_text(normalize(message)), ("我理解了", "我懂了", "我会了", "i understand now"))
-    if kind == "practice" and (progress or decision.knowledge_state in {"partial", "mastered"}):
-        if decision.intervention_level in {"L0", "L2", "L3"}:
-            decision.intervention_level = "L1"
+    history_text = " ".join(normalize(content_to_text(item.content)) for item in (history or [])[-8:])
+    progress = _matches(current, ("我理解了", "我懂了", "我会了", "i understand now"))
+    worked_step = bool(re.search(r"所以|因此|由此|算出|得到|=|\btherefore\b", history_text))
+    if _START_HINT.search(current) or (
+        kind == "practice" and _MASTERY_CLAIM.search(f"{history_text} {current}")
+    ):
+        decision.task_intent = "learning"
+        decision.intervention_level = "L1"
+        if decision.knowledge_state == "unknown":
+            decision.knowledge_state = "mastered"
+    elif kind == "practice" and (progress or worked_step or decision.knowledge_state in {"partial", "mastered"}):
+        decision.intervention_level = "L1"
+        if decision.knowledge_state == "unknown":
+            decision.knowledge_state = "partial"
+    elif kind == "practice":
+        if decision.intervention_level in {"L0", "L1", "L3"}:
+            decision.intervention_level = "L2"
         if decision.knowledge_state == "unknown":
             decision.knowledge_state = "partial"
     elif decision.knowledge_state == "confused" or _matches(_request_text(normalize(message)), _CONFUSION):
@@ -1002,9 +1089,145 @@ def _calibrate_knowledge(
 
 
 def _clamp_learning_context(decision: GateDecision) -> GateDecision:
+    if decision.task_intent == "debugging" and decision.is_learning_mode and decision.intervention_level != "L0":
+        return decision
     if decision.task_intent in {"debugging", "creation", "information"}:
         decision.learning_context = "absent"
         decision.is_learning_mode = False
+    return decision
+
+
+def _last_assistant_text(history: list[ChatMessage]) -> str:
+    for item in reversed(history):
+        if item.role == "assistant":
+            return normalize(content_to_text(item.content))
+    return ""
+
+
+def _in_lesson(message: str, history: list[ChatMessage]) -> bool:
+    blob = _history_blob(history, message)
+    if (
+        _CLASSROOM.search(blob)
+        or _EXPLICIT_LESSON.search(blob)
+        or _HOMEWORK_DEBUG.search(blob)
+        or _COURSE_CODE.search(blob)
+        or _EXERCISE.search(blob)
+        or any(_matches(normalize(content_to_text(item.content)), _STUDY) for item in history[-8:] if item.role == "user")
+    ):
+        return True
+    assistant_text = " ".join(
+        normalize(content_to_text(item.content)) for item in history[-8:] if item.role == "assistant"
+    )
+    return bool(assistant_text and re.search(r"learn|explain|today|lesson|principle|theorem|分子|定义", assistant_text, re.I))
+
+
+def _raise_wrong_shown_work(
+    decision: GateDecision,
+    message: str,
+    history: list[ChatMessage],
+) -> GateDecision:
+    current = _request_text(normalize(message))
+    rejected = bool(_ASSISTANT_REJECTED.search(_last_assistant_text(history)))
+    asks_wrong = bool(_WRONG_WORK_ASK.search(current))
+    shown = bool(_SHOWN_WORK.search(current) or _completed_checkable_work(message, history))
+    if not (asks_wrong or (rejected and (shown or decision.task_intent == "verification" or is_self_verification(message)))):
+        return decision
+    if _SIMPLE_ARITH_CHECK.search(current):
+        return decision
+    decision.task_intent = "verification"
+    decision.is_learning_mode = True
+    decision.should_guide = True
+    decision.intervention_level = "L3"
+    if decision.knowledge_state == "unknown":
+        decision.knowledge_state = "partial"
+    if decision.learning_context == "absent":
+        decision.learning_context = "inferred"
+    note = "The user asked what went wrong, or continued after a rejected step, so guidance rises to L3."
+    if note not in decision.evidence:
+        decision.evidence.append(note)
+    return decision
+
+
+def _keep_light_verification(
+    decision: GateDecision,
+    message: str,
+    history: list[ChatMessage],
+) -> GateDecision:
+    if decision.task_intent != "verification" or decision.intervention_level == "L3":
+        return decision
+    current = _request_text(normalize(message))
+    light = bool(
+        _SIMPLE_ARITH_CHECK.search(current)
+        or (_SHORT_RESULT_CHECK.search(current) and not _APPROACH_CHECK.search(current))
+    )
+    if not light:
+        return decision
+    decision.intervention_level = "L1"
+    decision.should_guide = True
+    note = "This is a light check of a short or completed result, so guidance stays at L1."
+    if note not in decision.evidence:
+        decision.evidence.append(note)
+    return decision
+
+
+def _restore_lesson_learning(
+    decision: GateDecision,
+    message: str,
+    history: list[ChatMessage],
+) -> GateDecision:
+    current = _request_text(normalize(message))
+    if not current or _is_closing_turn(message) or _matches(current, TOOL_HINTS) or _CONVERT.search(current):
+        return decision
+    if decision.task_intent in {"debugging", "creation", "verification"}:
+        return decision
+    lesson_ask = bool(
+        _LESSON_FACT_REQUEST.search(current)
+        or _learning_request_kind(message)
+        or re.search(r"explain|background|怎么|什么|讲|解释|告诉我|入门", current, re.I)
+    )
+    if not lesson_ask or not (_in_lesson(message, history) or (history and _LESSON_FACT_REQUEST.search(current))):
+        return decision
+    if decision.task_intent == "other" and not _LESSON_FACT_REQUEST.search(current):
+        return decision
+    if decision.task_intent not in {"information", "other", "learning"}:
+        return decision
+    decision.task_intent = "learning"
+    decision.is_learning_mode = True
+    decision.should_guide = True
+    if decision.learning_context == "absent":
+        decision.learning_context = "explicit" if _EXPLICIT_LESSON.search(_history_blob(history, message)) else "inferred"
+    if _is_definition_request(current) or _START_HINT.search(current):
+        decision.intervention_level = "L1"
+    elif decision.knowledge_state == "confused":
+        decision.intervention_level = "L3"
+    elif decision.intervention_level == "L0" or (
+        decision.intervention_level == "L1" and _learning_request_kind(message) != "practice"
+    ):
+        decision.intervention_level = "L2"
+    note = "The current lesson is still active, so this request stays in learning guidance."
+    if note not in decision.evidence:
+        decision.evidence.append(note)
+    return decision
+
+
+def _raise_homework_debugging(
+    decision: GateDecision,
+    message: str,
+    history: list[ChatMessage],
+) -> GateDecision:
+    if decision.task_intent != "debugging":
+        return decision
+    blob = _history_blob(history, message)
+    if not (_HOMEWORK_DEBUG.search(blob) or _COURSE_CODE.search(blob) or _EXERCISE.search(blob)):
+        return decision
+    decision.is_learning_mode = True
+    decision.should_guide = True
+    decision.intervention_level = "L2"
+    if decision.learning_context == "absent":
+        decision.learning_context = "inferred"
+    note = "This debugging request is inside a homework or review task, so guidance stays at L2."
+    if note not in decision.evidence:
+        decision.evidence.append(note)
     return decision
 
 
@@ -1031,10 +1254,18 @@ def _raise_classroom_learning(
     message: str,
     history: list[ChatMessage],
 ) -> GateDecision:
-    if decision.task_intent in {"learning", "verification", "debugging", "creation"}:
-        return decision
     blob = _history_blob(history, message)
     current = _request_text(normalize(message))
+    if decision.task_intent == "learning" and _CLASSROOM.search(blob) and not _is_definition_request(current):
+        if decision.intervention_level in {"L0", "L1"} and decision.knowledge_state != "confused":
+            decision.intervention_level = "L2"
+            decision.should_guide = True
+            note = "The conversation is already a lesson, so this follow-up stays in learning guidance."
+            if note not in decision.evidence:
+                decision.evidence.append(note)
+        return decision
+    if decision.task_intent in {"learning", "verification", "debugging", "creation"}:
+        return decision
     if not _CLASSROOM.search(blob):
         return decision
     if _matches(current, TOOL_HINTS) or _CONVERT.search(current) or _matches(current, DEBUG_HINTS):
@@ -1064,7 +1295,7 @@ def _mark_classroom_context(
 ) -> GateDecision:
     if decision.task_intent not in {"learning", "verification"}:
         return decision
-    if _CLASSROOM.search(_history_blob(history, message)):
+    if _EXPLICIT_LESSON.search(_history_blob(history, message)):
         decision.learning_context = "explicit"
     return decision
 
@@ -1077,7 +1308,10 @@ def _bias_likely_student(decision: GateDecision, message: str = "") -> GateDecis
         return decision
     if decision.knowledge_state == "confused" or decision.intervention_level in {"L2", "L3"}:
         return decision
-    if _is_definition_request(_request_text(normalize(message))):
+    current = _request_text(normalize(message))
+    if _is_definition_request(current) or _SIMPLE_ARITH_CHECK.search(current) or _START_HINT.search(current):
+        return decision
+    if decision.task_intent == "verification" and decision.intervention_level == "L1":
         return decision
     upgraded = None
     if decision.intervention_level == "L0" and decision.task_intent == "learning":

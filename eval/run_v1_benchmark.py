@@ -20,6 +20,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("demo", "full"), default="demo")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--skip-live", action="store_true")
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
     if not MAIN_CASES.exists():
@@ -48,6 +49,8 @@ def main() -> None:
     ]
     if args.limit:
         command.extend(["--limit", str(args.limit)])
+    if args.resume:
+        command.append("--resume")
     subprocess.check_call(command, cwd=ROOT)
     subprocess.check_call(
         [sys.executable, "-m", "eval.eval_all", "--pred", str(pred), "--out", str(metrics)],

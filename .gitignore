@@ -19,6 +19,7 @@ data/logs/*
 !data/logs/.gitkeep
 eval/results/*.json
 eval/results/*.jsonl
+eval/results/*.md
 !eval/results/.gitkeep
 
 # v1.0 benchmark contains restricted third-party dialogues. Keep it local.
