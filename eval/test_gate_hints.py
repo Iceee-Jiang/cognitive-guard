@@ -14,18 +14,23 @@ DIRECT = "User asked for a direct answer."
 
 # Contrast near-neighbours. A correct L0 alone does not distinguish debug from lookup.
 CASES = {
+    ("learning", "L1"): (
+        "解释一下什么是bug", "解释一下 TypeError 是什么意思",
+        "TypeError 是什么？", "What is a TypeError?",
+        "什么叫最小项？", "置信区间和预测区间有什么区别？",
+    ),
     ("learning", "L2"): (
-        "解释一下什么是bug", "给我讲为什么这段代码报错", "如何理解format的含义",
+        "给我讲为什么这段代码报错", "如何理解format的含义",
         "我正在学习 Python", "帮我理解微积分的概念", "翻译的原理是什么？",
         "能教我递归吗？", "请解释这道证明里的逻辑错误。", "能举个例子吗",
         "请解释信息论的原理", "Explain information theory.", "教我怎么翻译这句话",
-        "Teach me to debug Python.", "教我如何调试代码", "解释一下 TypeError 是什么意思",
-        "TypeError 是什么？", "What is a TypeError?", "请解释闪退这个概念。",
+        "Teach me to debug Python.", "教我如何调试代码",
         "考试怎么复习？", "解释这段代码的时间复杂度", "请给我一点提示",
         "ｔＥａＣｈ　ＭＥ recursion", "WALK   ME\tTHROUGH recursion", "教 我二分查找",
         "教\u200b我链表", "用数学归纳法证明它", "计算定积分", "只给提示，不要给我完整答案",
         "Don't translate this, explain the grammar.", "不需要翻译，请给我讲语法",
         "我想学 Python，先别给我完整答案", "Can you explain this example?",
+        "请解释闪退这个概念。", "Python 的装饰器到底是怎么工作的？",
     ),
     ("learning", "L3"): (
         "我不理解递归", "还是搞不懂链表", "I’m confused about calculus",
@@ -53,13 +58,18 @@ CASES = {
         "Rewrite this email", "Polish my answer", "起草一份会议通知",
     ),
     ("verification", "L1"): (
+        "这个答案对不对", "我的答案是 42，正确吗？", "我算出 x=3，对吗",
+        "Am I right?", "I got 42. Is this correct?", "CHECK MY ANSWER",
+        "这是我的答案，帮我核对一下",
+    ),
+    ("verification", "L2"): (
         "我的思路是这样，能帮我看看吗", "我理解得对吗", "我的解法正确吗",
-        "我写了这段加法代码，这样写可以吗？", "我的思路可行吗", "这个答案对不对",
-        "我的答案是 42，正确吗？", "帮我核对一下我的推导", "我这样写有没有问题？",
-        "我理解对了吗", "我算出 x=3，对吗", "我用哈希表可行吗？", "检查我的代码",
+        "我写了这段加法代码，这样写可以吗？", "我的思路可行吗",
+        "帮我核对一下我的推导", "我这样写有没有问题？",
+        "我理解对了吗", "我用哈希表可行吗？", "检查我的代码",
         "这样写对吗？", "Is my approach valid?", "check my reasoning",
-        "Does my solution work?", "Am I right?", "这样理解对吗？", "我哪里错了？",
-        "I got 42. Is this correct?", "CHECK MY ANSWER", "这是我的答案，帮我核对一下",
+        "Does my solution work?", "这样理解对吗？", "我哪里错了？",
+        "我这样判断对吗？",
     ),
     ("other", "L0"): (
         "", "  ", "🚀？", "会员积分怎么兑换？", "请出具工作证明", "我的答案是42。",
@@ -129,7 +139,7 @@ class HintTests(unittest.TestCase):
 
         gate = GateAgent(SETTINGS, Stub())
         d = gate.evaluate("我的思路对吗？")
-        self.assertEqual((d.task_intent, d.intervention_level, d.fallback_used), ("verification", "L1", False))
+        self.assertEqual((d.task_intent, d.intervention_level, d.fallback_used), ("verification", "L2", False))
         self.assertEqual(apply_policy(d, override=True).intervention_level, "L0")
         for msg in ("翻译“我的思路对吗”", "我的答案是42", "翻译：我的思路对吗？", "check my calendar"):
             self.assertFalse(is_self_verification(msg))

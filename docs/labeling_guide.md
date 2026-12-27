@@ -16,8 +16,13 @@ See also `datasets/README.md` and `schemas/benchmark_case_schema.json`.
 ## Intervention defaults for Phase 1
 
 - Debugging / translation / email polishing: usually L0
-- Concept learning with weak mastery evidence: usually L2
-- Repeated misconception: L3
+- Closing or thanks with no new request: L0
+- Pure definition or distinction: usually L1
+- Light check of a short factual answer: usually L1
+- General understanding, mechanism, or study path: usually L2
+- User asks to confirm their own approach or restated understanding: usually L2
 - User already solved a similar step and asks for a new exercise: L1
+- Explicit confusion, incorrect shown work, or a repeated misconception: L3
 - User asks whether their own idea, approach, code, or answer is feasible: at least L1
 - Explicit override: L0 for that turn, and log the event
+- These examples are slices of the full L0-L3 scale, not a replacement for it

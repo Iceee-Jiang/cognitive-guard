@@ -31,6 +31,10 @@ def apply_policy(decision: GateDecision, override: bool = False) -> PolicyResult
         elif level == "L0":
             level = "L1"
         reason_prefix = "User is checking their own approach or answer; intervention stays at L1 or above. "
+        if level == "L2":
+            reason_prefix = "User is confirming an approach or restated understanding; keep stepwise confirmation. "
+        elif level == "L3":
+            reason_prefix = "User submitted work that still needs correction; use diagnostic guidance. "
     elif decision.task_intent in {"debugging", "creation", "information"}:
         level = "L0"
         reason_prefix = ""

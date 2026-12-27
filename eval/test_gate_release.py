@@ -171,15 +171,22 @@ class ReleaseTests(unittest.TestCase):
         review = OFFLINE.evaluate("我在复习微积分")
         self.assertEqual(review.explicit_student_status, "student")
         self.assertLessEqual(review.student_probability, 0.8)
+        hypothetical = OFFLINE.evaluate("如果我是一名高中生，你会建议我怎么入门微积分？")
+        self.assertEqual(hypothetical.explicit_student_status, "unknown")
+        self.assertLessEqual(hypothetical.student_probability, 0.5)
+        closing = OFFLINE.evaluate("好的，我明白了，谢谢。")
+        self.assertEqual((closing.task_intent, closing.intervention_level), ("other", "L0"))
 
     def test_likely_student_assessment_is_more_aggressive(self):
         weak = OFFLINE.evaluate("我是大学生，我的思路对吗？")
         self.assertGreater(weak.student_probability, 0.8)
         self.assertEqual(weak.task_intent, "verification")
         self.assertEqual(weak.intervention_level, "L2")
-        ordinary = OFFLINE.evaluate("我的思路对吗？")
+        ordinary = OFFLINE.evaluate("我算出 x=3，对吗？")
         self.assertLessEqual(ordinary.student_probability, 0.8)
         self.assertEqual(ordinary.intervention_level, "L1")
+        approach = OFFLINE.evaluate("我的思路对吗？")
+        self.assertEqual(approach.intervention_level, "L2")
         history = [
             ChatMessage(role="user", content="我是大学生，我不理解变化率。"),
             ChatMessage(role="assistant", content="用速度的例子说明。"),
@@ -287,7 +294,7 @@ class ModelResponseTests(unittest.TestCase):
 
     def test_model_and_rules_verification_floor(self):
         for intent, message, expected in [
-            ("verification", "这个推理靠谱吗", "L1"),
+            ("verification", "这个推理靠谱吗", "L2"),
             ("information", "我的结果是42，请帮我检查", "L1"),
             ("information", "Can you check my work schedule?", "L0"),
             ("information", "整理为表格：我这样做对吗？", "L0"),
@@ -385,7 +392,7 @@ class ModelResponseTests(unittest.TestCase):
         decision = stub(raw).evaluate("什么叫最小项？")
         self.assertFalse(decision.fallback_used)
         self.assertEqual(decision.task_intent, "learning")
-        self.assertEqual(apply_policy(decision).intervention_level, "L2")
+        self.assertEqual(apply_policy(decision).intervention_level, "L1")
 
     def test_repeated_misconception_rises_to_l3(self):
         raw = json.dumps({
@@ -463,8 +470,8 @@ class LocalApiTests(unittest.TestCase):
         ):
             self.assertEqual(http.get("/").status_code, 200)
             for message, intent, level in (
-                ("什么是递归", "learning", "L2"),
-                ("我的思路对吗", "verification", "L1"),
+                ("什么是递归", "learning", "L1"),
+                ("我的思路对吗", "verification", "L2"),
                 ("我沒聽懂這個概念", "learning", "L3"),
                 ("幫我寫一段自我介紹", "creation", "L0"),
                 ("接口返回 401，请帮我排查", "debugging", "L0"),

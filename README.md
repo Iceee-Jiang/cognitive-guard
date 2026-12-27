@@ -7,6 +7,7 @@ Cognitive Guard 要解决的是学习场景里未经选择的认知代劳：通�
 - [项目说明](docs/project_description.md)
 - [L0–L3 判定规则](docs/decision_rules.md)
 - [每周进度](docs/weekly_progress.md)
+- [实验与改动流水账](docs/experiment_log.md)
 
 ## What works now
 

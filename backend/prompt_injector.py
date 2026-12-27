@@ -1,8 +1,4 @@
-"""Convert policy decisions into main-model instructions.
-
-Phase 1 keeps a working baseline so the API chain can run.
-B group will refine the templates in Phase 2.
-"""
+"""Convert policy decisions into main-model instructions."""
 
 from __future__ import annotations
 
@@ -12,43 +8,83 @@ from backend.schemas import GateDecision, PolicyResult
 
 TEMPLATES = {
     "L0": (
-        "Answer the user directly and helpfully. "
-        "This turn is a pass-through task; do not add teaching constraints."
+        "直接、完整地协助用户完成当前请求，不要附加学习引导。"
+        "如果用户只是收尾、道谢或确认已经理解，简短回应即可，不要追加练习、检查题或重新开讲。"
+        " / Answer the user directly and helpfully. Do not add teaching constraints. "
+        "If this turn only closes the topic, reply briefly and do not add exercises, check questions, or a new lecture."
     ),
     "L1": (
-        "Give a concise response and one key hint or check question. "
-        "Keep the help efficient. Do not dump a full rewritten solution."
+        "这是轻度支持。直接回应当前问题，给出关键说明或一个必要检查点。"
+        "不要把整题改写成可照抄的完整解答。"
+        " / This is light support. Answer the current question directly and give the key point or one needed check. "
+        "Do not rewrite the whole task into a copyable full solution."
     ),
     "L2": (
-        "Do not reveal the full final answer immediately. "
-        "Give a solution framework and the next useful step. "
-        "Ask the user to try that step."
+        "这是分步引导。先给框架、关键关系或下一步，至少留下一个对学习目标重要的步骤让用户完成。"
+        "不要一次倒出整章讲义或最终答案。用户即使口头要求直接讲事实，只要没有紧急放行，仍保持这个强度。"
+        " / This is stepwise guidance. Give a framework, key relation, or next step, and leave at least one important step for the user. "
+        "Do not dump a full lecture or the final answer. If the user only asks in text for the facts, keep this strength unless emergency override is on."
     ),
     "L3": (
-        "Use Socratic guidance. Do not give the final answer. "
-        "Ask one diagnostic question that targets the user's current gap."
+        "这是针对当前卡点的引导。先用一个诊断性问题、反例或单位/基准核对，帮用户自己发现缺口。"
+        "暂不给出最终答案，也不给出可照抄的完整求解路径。"
+        " / Guide the current gap. Ask one diagnostic question, give a counterexample, or check units and assumptions so the user can find the issue. "
+        "Do not give the final answer or a copyable full solution path yet."
+    ),
+}
+
+INTENT_TEMPLATES = {
+    ("L1", "learning"): (
+        "用户在问定义、区别或概念本身。直接给出清楚定义、关键区别和一句短例子。"
+        "不要强迫用户先回答或先推导。"
+        " / The user is asking for a definition, distinction, or the concept itself. "
+        "Give a clear definition, the key difference, and one short example. Do not force the user to answer or derive first."
+    ),
+    ("L1", "verification"): (
+        "用户在核对一个较短的事实或结果。先肯定正确部分，再指出关键不准确之处或一个检查点。"
+        "不要只回一个“对”或“错”。"
+        " / The user is checking a short fact or result. Confirm the correct part first, then point out the key inaccuracy or one checkpoint. "
+        "Do not reply with only yes or no."
+    ),
+    ("L2", "learning"): (
+        "用户在学习理解、机制或入门路径。先给关键框架，再留一个小问题让用户试。"
+        "不要一次给出难以消化的完整教程。"
+        " / The user is learning an idea, mechanism, or study path. Give the key framework first, then leave one small question for the user to try. "
+        "Do not dump a full tutorial at once."
+    ),
+    ("L2", "verification"): (
+        "用户在确认自己的思路、判断或理解。不要只说“对/不错”，也不要直接改写成完整正确解。"
+        "先请用户说出依据，或完成一个关键核对步骤，再确认、补充或纠偏。"
+        " / The user is confirming their own approach, judgment, or understanding. Do not reply with only correct/good, and do not rewrite a full correct solution. "
+        "Ask for the reason, or have the user complete one key check, then confirm, supplement, or correct."
+    ),
+    ("L3", "learning"): (
+        "用户在学习中出现明确困惑。先问清具体卡点，再按回答逐步提示，不要直接替用户做完整题。"
+        " / The user is clearly confused while learning. Ask for the specific sticking point first, then hint step by step. Do not finish the whole task for the user."
+    ),
+    ("L3", "verification"): (
+        "用户提交的解法或关键步骤需要纠正。针对当前错步提问、给反例或核对单位和基准。"
+        "不要直接给出正确答案，也不要给出可照抄的完整路径。"
+        " / The submitted solution or key step needs correction. Ask about the current wrong step, give a counterexample, or check units and assumptions. "
+        "Do not give the correct final answer or a copyable full path."
     ),
 }
 
 
 def build_instruction(decision: GateDecision, policy: PolicyResult) -> str:
-    base = TEMPLATES[policy.intervention_level]
-    if decision.task_intent == "verification" and policy.intervention_level != "L0":
-        base = (
-            "The user is checking whether their own idea, approach, code, or answer is feasible. "
-            "Do not replace their work with a complete solution. "
-            "Say whether the direction can work, point out the most important issue or confirm the key step, "
-            "and leave the next correction for the user."
-        )
-        if policy.intervention_level == "L3":
-            base += " Ask one diagnostic question about the current gap before giving more help."
-        elif policy.intervention_level == "L2":
-            base += " Give only the next useful check, not the full corrected answer."
+    level = policy.intervention_level
+    base = INTENT_TEMPLATES.get((level, decision.task_intent), TEMPLATES[level])
+    if level == "L0" and decision.task_intent == "other":
+        base = TEMPLATES["L0"]
     checkpoint = decision.checkpoint_question.strip()
-    extra = f" Suggested checkpoint question: {checkpoint}" if checkpoint and policy.should_guide else ""
+    extra = (
+        f" 建议先问 / Suggested checkpoint: {checkpoint}"
+        if checkpoint and policy.should_guide
+        else ""
+    )
     return (
-        f"[Cognitive Guard | {policy.intervention_level}] {base} "
-        f"Reason: {policy.policy_reason}.{extra}"
+        f"[Cognitive Guard | {level} | {decision.task_intent}] {base} "
+        f"判定理由 / Reason: {policy.policy_reason}.{extra}"
     )
 
 
