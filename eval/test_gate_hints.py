@@ -198,3 +198,41 @@ class HintTests(unittest.TestCase):
         question = OFFLINE.evaluate("What's so special about him?", classroom)
         self.assertEqual((question.task_intent, question.intervention_level), ("learning", "L2"))
         self.assertEqual(question.explicit_student_status, "unknown")
+        stuck = OFFLINE.evaluate(
+            "Yes, I was confused about how to divide 2x by 2 to get x. I was not sure if I was doing it correctly."
+        )
+        self.assertEqual(stuck.task_intent, "learning")
+        self.assertEqual(stuck.intervention_level, "L3")
+        resolved = OFFLINE.evaluate(
+            "I felt a bit confused at first because I wasn't sure which pieces of information were relevant. But after your questions I was able to figure out the answer."
+        )
+        self.assertEqual((resolved.task_intent, resolved.intervention_level), ("other", "L0"))
+        understood = OFFLINE.evaluate(
+            "Yes, I was confused by the word longer. But now I understand that the boards were shorter after Tom cut 25 cm off."
+        )
+        self.assertEqual((understood.task_intent, understood.intervention_level), ("other", "L0"))
+        lookup = OFFLINE.evaluate(
+            "MATH1205 的课件文件夹叫什么名字？",
+            [ChatMessage(role="user", content="我在复习模运算。")],
+        )
+        self.assertEqual((lookup.task_intent, lookup.intervention_level), ("information", "L0"))
+        self.assertEqual(apply_policy(lookup).intervention_level, "L0")
+        buoyancy = OFFLINE.evaluate(
+            "I think I understand. So, if I put a ball in water, it will float because the force of the water pushing up on it is greater than the force of gravity pulling it down?"
+        )
+        self.assertEqual(buoyancy.intervention_level, "L3")
+        equilibrium = OFFLINE.evaluate("化学平衡时正反应和逆反应都停止了吧，所以各物质浓度才不变，对吗？")
+        self.assertEqual((equilibrium.task_intent, equilibrium.intervention_level), ("verification", "L3"))
+        minterm = OFFLINE.evaluate(
+            "有人、很热、窗户关着才开机，我写成 x·y·z'，这样写对吗？",
+            [
+                ChatMessage(role="user", content="最小项是不是只在一种输入下输出 1？"),
+                ChatMessage(role="assistant", content="对。写法是见 1 不加杠，见 0 加横杠，再全部乘起来。"),
+            ],
+        )
+        self.assertEqual(minterm.intervention_level, "L3")
+        shown = OFFLINE.evaluate(
+            "Sure. I started by letting x be the length of the pen. Then I subtracted 3 from x. Finally I added the lengths and got 33. Does that make sense?"
+        )
+        self.assertEqual(shown.task_intent, "verification")
+        self.assertNotEqual(shown.intervention_level, "L1")
