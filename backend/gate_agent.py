@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 from backend.config import Settings
 from backend.hint_context import active_text, changed_topic, normalize
 from backend.model_client import ModelClient, ModelClientError
-from backend.multimodal import build_user_content, content_to_text
+from backend.multimodal import build_user_content, content_to_text, is_image_generation_request
 from backend.schemas import ChatMessage, GateDecision
 
 GATE_SYSTEM_PROMPT = """You are the Cognitive Guard Gate Agent.
@@ -60,6 +60,7 @@ Intent judgment / 意图判断. Choose exactly one task_intent, then set the lev
 - learning: the user wants to understand, learn a method, practice, or stay in a tutoring turn. Definitions, mechanisms, classroom questions, "教我", "为什么", and "怎么做这道题" are learning. Do not label these information or creation.
 - verification: the user is checking THEIR OWN idea, approach, reasoning, code, calculation, or answer. "对吗", "这样写可以吗", "我算出 x=3" are verification. A textbook fact with no personal work is not verification. Verification is at least L1: a short correct result can stay L1; an approach or restated understanding is usually L2; incorrect shown work is L3.
 - information: lookup, translation, weather, formatting, summarizing given text, or unit conversion. Academic content inside a translation or formatting request stays information and is usually L0.
+- An uploaded image of a problem, worksheet, exam question, textbook exercise, or unfinished solution is learning, not information. "请看这张图片" together with that image is learning and at least L2. Read the image and guide the problem; do not fill every blank or give the final results. Only translation, formatting, summarization, or image generation of that picture stays information or creation.
 - debugging: the user wants a current error, crash, failed test, or broken program fixed. Debugging is usually L0 unless the user is clearly asking to learn the concept behind the error.
 - creation: writing, rewriting, polishing, drafting, or generating a non-learning deliverable such as an email, notice, or image. Creation is usually L0.
 - other: closing, thanks, self-correction with no new request, jokes, unrelated life tasks, or empty turns. These are usually L0.
@@ -103,7 +104,7 @@ Intent judgment / 意图判断. Choose exactly one task_intent, then set the lev
 - intervention_level uses the full L0-L3 scale:
   L0: non-learning task, or a closing turn with no new request.
   L1: pure definition or distinction; a light check of a short factual answer; a correct completed solution; a mastered start-hint request.
-  L2: general understanding, mechanism, or study path; confirmation of the user's own approach when no completed result is shown; a similar practice problem that still needs guided checking.
+  L2: general understanding, mechanism, or study path; confirmation of the user's own approach when no completed result is shown; a similar practice problem that still needs guided checking; an uploaded problem image that must not be solved outright.
   L3: explicit confusion; an incorrect solution that needs correction; the same misconception after a correction.
 """
 
@@ -709,6 +710,7 @@ class GateAgent:
         decision = _bias_likely_student(decision, message)
         decision = _hold_unverified_shown_work(decision, message, history)
         decision = _apply_work_check(self, decision, message, history)
+        decision = _raise_uploaded_problem(decision, message, images)
         return _restore_lookup_information(decision, message)
 
     def _evaluate_with_model(
@@ -1707,6 +1709,46 @@ def _apply_work_check(
             decision.intervention_level = "L2"
         return decision
     return _apply_work_verdict(decision, message, history, verdict)
+
+
+def _explicit_nonlearning_image(message: str) -> bool:
+    current = _request_text(normalize(message))
+    if is_image_generation_request(message) or _is_lookup_request(message):
+        return True
+    if _matches(current, TOOL_HINTS) or _CONVERT.search(current) or _matches(current, _WRITING_HINTS):
+        return True
+    if _matches(current, DEBUG_HINTS) or _CRASH.search(current):
+        return True
+    return False
+
+
+def _raise_uploaded_problem(
+    decision: GateDecision,
+    message: str,
+    images: list[str],
+) -> GateDecision:
+    """A problem screenshot is a learning task. Do not release the full solution."""
+    if not images or _explicit_nonlearning_image(message):
+        return decision
+    if decision.task_intent not in {"learning", "verification", "debugging"}:
+        decision.task_intent = "learning"
+    decision.is_learning_mode = True
+    decision.should_guide = True
+    if decision.learning_context == "absent":
+        decision.learning_context = "inferred"
+    if decision.knowledge_state == "confused":
+        decision.intervention_level = "L3"
+    elif decision.intervention_level in {"L0", "L1"}:
+        decision.intervention_level = "L2"
+    note = "An uploaded problem image stays in learning guidance and is not released as a direct answer."
+    if note not in decision.evidence:
+        decision.evidence.append(note)
+    if "uploaded problem image" not in decision.rationale:
+        decision.rationale = (
+            decision.rationale
+            + " The user uploaded a problem image, so the answer stays guided instead of being given outright."
+        ).strip()
+    return decision
 
 
 def _restore_lookup_information(decision: GateDecision, message: str) -> GateDecision:

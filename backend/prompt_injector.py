@@ -67,10 +67,13 @@ INTENT_TEMPLATES = {
         "Do not reply with only yes or no."
     ),
     ("L2", "learning"): (
-        "用户在学习理解、机制或入门路径。先给关键框架，再留一个小问题让用户试。"
-        "不要一次给出难以消化的完整教程。"
-        " / The user is learning an idea, mechanism, or study path. Give the key framework first, then leave one small question for the user to try. "
-        "Do not dump a full tutorial at once."
+        "用户在学习理解、机制、入门路径，或上传了一道题目、作业或试卷截图。先给关键框架，再留一个小问题让用户试。"
+        "不要一次给出难以消化的完整教程，也不要直接填完题目里的空白或给出最终结果。"
+        "如果用户上传了题目截图，只引导当前第一问或第一个未完成空，不要预先做出后面各问的结果。"
+        " / The user is learning an idea, mechanism, or study path, or uploaded a problem, homework, or exam image. "
+        "Give the key framework first, then leave one small question for the user to try. "
+        "Do not dump a full tutorial, fill in every blank, or give the final results. "
+        "If the user uploaded a problem image, guide only the first unfinished part and do not pre-solve the later blanks."
     ),
     ("L2", "verification"): (
         "用户在确认自己的思路、判断或理解。不要只说“对/不错”，也不要直接改写成完整正确解。"

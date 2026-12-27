@@ -373,6 +373,30 @@ class ModelResponseTests(unittest.TestCase):
         self.assertGreater(decision.student_probability, 0.8)
         self.assertEqual(decision.intervention_level, "L2")
 
+    def test_uploaded_problem_image_is_not_released_as_information(self):
+        raw = json.dumps({
+            "explicit_student_status": "unknown",
+            "student_probability": 0.5,
+            "learning_context": "absent",
+            "task_intent": "information",
+            "knowledge_state": "unknown",
+            "is_learning_mode": False,
+            "mastery_level": 0.5,
+            "intervention_level": "L0",
+            "should_guide": False,
+            "checkpoint_question": "",
+            "rationale": "The user has provided an image related to vector spaces.",
+            "confidence": 0.6,
+            "evidence": ["Image contains mathematical expressions."],
+        })
+        image = ["data:image/png;base64,abc"]
+        decision = stub(raw).evaluate("请看这张图片。", images=image)
+        self.assertFalse(decision.fallback_used)
+        self.assertEqual(decision.task_intent, "learning")
+        self.assertEqual(apply_policy(decision).intervention_level, "L2")
+        released = apply_policy(decision, override=True)
+        self.assertEqual(released.intervention_level, "L0")
+
     def test_concept_question_is_not_released_as_information(self):
         raw = json.dumps({
             "explicit_student_status": "unknown",

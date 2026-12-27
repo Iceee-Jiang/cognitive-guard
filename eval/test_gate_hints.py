@@ -217,6 +217,13 @@ class HintTests(unittest.TestCase):
         )
         self.assertEqual((lookup.task_intent, lookup.intervention_level), ("information", "L0"))
         self.assertEqual(apply_policy(lookup).intervention_level, "L0")
+        image = ["data:image/png;base64,abc"]
+        uploaded = OFFLINE.evaluate("请看这张图片。", images=image)
+        self.assertEqual(uploaded.task_intent, "learning")
+        self.assertEqual(apply_policy(uploaded).intervention_level, "L2")
+        self.assertEqual(apply_policy(OFFLINE.evaluate("", images=image)).intervention_level, "L2")
+        translated = OFFLINE.evaluate("请把这张图片翻译成英文。", images=image)
+        self.assertEqual(apply_policy(translated).intervention_level, "L0")
         buoyancy = OFFLINE.evaluate(
             "I think I understand. So, if I put a ball in water, it will float because the force of the water pushing up on it is greater than the force of gravity pulling it down?"
         )
