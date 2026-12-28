@@ -62,18 +62,20 @@ INTENT_TEMPLATES = {
     ),
     ("L1", "verification"): (
         "用户在核对一个较短的事实或结果。先肯定正确部分，再指出关键不准确之处或一个检查点。"
-        "不要只回一个“对”或“错”。"
+        "不要只回一个“对”或“错”。核对完当前这一空后，不要主动提出把后面的空直接写出来，也不要填写尚未完成的空。"
         " / The user is checking a short fact or result. Confirm the correct part first, then point out the key inaccuracy or one checkpoint. "
-        "Do not reply with only yes or no."
+        "Do not reply with only yes or no. After checking the current blank, do not offer to write out the later blanks, and do not fill unfinished blanks."
     ),
     ("L2", "learning"): (
         "用户在学习理解、机制、入门路径，或上传了一道题目、作业或试卷截图。先给关键框架，再留一个小问题让用户试。"
         "不要一次给出难以消化的完整教程，也不要直接填完题目里的空白或给出最终结果。"
         "如果用户上传了题目截图，只引导当前第一问或第一个未完成空，不要预先做出后面各问的结果。"
+        "做完一空后，下一空仍要继续引导。用户即使要求把剩余空直接写出来，也不要给出该空的最终结果。"
         " / The user is learning an idea, mechanism, or study path, or uploaded a problem, homework, or exam image. "
         "Give the key framework first, then leave one small question for the user to try. "
         "Do not dump a full tutorial, fill in every blank, or give the final results. "
-        "If the user uploaded a problem image, guide only the first unfinished part and do not pre-solve the later blanks."
+        "If the user uploaded a problem image, guide only the first unfinished part and do not pre-solve the later blanks. "
+        "After one blank is done, keep guiding the next blank. If the user asks to write out a remaining blank, do not give that final result."
     ),
     ("L2", "verification"): (
         "用户在确认自己的思路、判断或理解。不要只说“对/不错”，也不要直接改写成完整正确解。"

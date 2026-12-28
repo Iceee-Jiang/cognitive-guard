@@ -224,6 +224,18 @@ class HintTests(unittest.TestCase):
         self.assertEqual(apply_policy(OFFLINE.evaluate("", images=image)).intervention_level, "L2")
         translated = OFFLINE.evaluate("请把这张图片翻译成英文。", images=image)
         self.assertEqual(apply_policy(translated).intervention_level, "L0")
+        followup = OFFLINE.evaluate(
+            "把最后一个空“x 的加法逆元”直接写出来",
+            [
+                ChatMessage(role="user", content="请看这张图片。\n[图片]"),
+                ChatMessage(role="assistant", content="先只做第一空。你先把 (-1)+3 算出来。"),
+                ChatMessage(role="user", content="y=-2.5"),
+                ChatMessage(role="assistant", content="这一步是对的。第三个空是 -5/2。"),
+            ],
+        )
+        self.assertEqual(followup.task_intent, "learning")
+        self.assertEqual(apply_policy(followup).intervention_level, "L2")
+        self.assertEqual(apply_policy(followup, override=True).intervention_level, "L0")
         buoyancy = OFFLINE.evaluate(
             "I think I understand. So, if I put a ball in water, it will float because the force of the water pushing up on it is greater than the force of gravity pulling it down?"
         )

@@ -396,6 +396,30 @@ class ModelResponseTests(unittest.TestCase):
         self.assertEqual(apply_policy(decision).intervention_level, "L2")
         released = apply_policy(decision, override=True)
         self.assertEqual(released.intervention_level, "L0")
+        followup = stub(json.dumps({
+            "explicit_student_status": "unknown",
+            "student_probability": 0.5,
+            "learning_context": "absent",
+            "task_intent": "information",
+            "knowledge_state": "unknown",
+            "is_learning_mode": False,
+            "mastery_level": 0.5,
+            "intervention_level": "L0",
+            "should_guide": False,
+            "checkpoint_question": "",
+            "rationale": "The user is asking for the final answer without needing further guidance.",
+            "confidence": 0.6,
+            "evidence": ["The user asked to write out the last blank."],
+        })).evaluate(
+            "把最后一个空“x 的加法逆元”直接写出来",
+            [
+                ChatMessage(role="user", content="请看这张图片。\n[图片]"),
+                ChatMessage(role="assistant", content="先只做第一空，不要一次填完。"),
+            ],
+        )
+        self.assertFalse(followup.fallback_used)
+        self.assertEqual(followup.task_intent, "learning")
+        self.assertEqual(apply_policy(followup).intervention_level, "L2")
 
     def test_concept_question_is_not_released_as_information(self):
         raw = json.dumps({

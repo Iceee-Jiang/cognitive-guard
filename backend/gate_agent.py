@@ -90,6 +90,7 @@ Intent judgment / 意图判断. Choose exactly one task_intent, then set the lev
 - Clear conceptual errors are L3 even if the sentence sounds like a calm check: floating because buoyancy is greater than gravity, chemical equilibrium because both reactions have stopped, or a minterm that complements a true condition.
 - "等价关系要同时满足哪几个性质" is a definition/property listing, so L1.
 - If the conversation is already a lesson, review, homework problem, or tutoring turn, requests such as "just tell me the facts", "start with background", "直接告诉我答案", or "怎么入门" stay learning. Do not label them information. A textual request for the answer does not grant override.
+- If an uploaded problem or homework still has unfinished blanks, a later request such as "把最后一个空直接写出来" stays learning and at least L2. Finishing one blank does not release the next blank.
 - If the user already explains why they were confused and states the corrected understanding, with no new question, set task_intent other and L0.
 - If the user already corrected the work and only reports the revised result, with no new question, set task_intent other and L0.
 - "I was confused about ..." is not a closing turn when the user is still restating the stuck point, still unsure, or still solving. Keep learning, usually L3.
@@ -375,6 +376,13 @@ _LESSON_FACT_REQUEST = re.compile(
     r"just tell me(?: the facts)?|tell me the facts|give me the information directly|"
     r"start with some background|background information|just give me the information|"
     r"直接告诉我|不用提示|直接讲|给我事实|入门|background",
+    re.I,
+)
+_REVEAL_REMAINING = re.compile(
+    r"直接写出来|直接填出来|直接给出|"
+    r"最后一个空|剩下的空|其余的空|下一空|"
+    r"把.{0,16}(?:空|答案|结果).{0,12}(?:写出来|填出来|告诉我|给我)|"
+    r"write (?:it|them|the answer) out|fill (?:in )?(?:the )?(?:last |remaining )?blank",
     re.I,
 )
 _ASSISTANT_REJECTED = re.compile(
@@ -711,6 +719,7 @@ class GateAgent:
         decision = _hold_unverified_shown_work(decision, message, history)
         decision = _apply_work_check(self, decision, message, history)
         decision = _raise_uploaded_problem(decision, message, images)
+        decision = _keep_problem_followup(decision, message, history, images)
         return _restore_lookup_information(decision, message)
 
     def _evaluate_with_model(
@@ -1747,6 +1756,85 @@ def _raise_uploaded_problem(
         decision.rationale = (
             decision.rationale
             + " The user uploaded a problem image, so the answer stays guided instead of being given outright."
+        ).strip()
+    return decision
+
+
+def _history_has_problem(history: list[ChatMessage]) -> bool:
+    for item in history[-8:]:
+        text = normalize(content_to_text(item.content))
+        if "[图片]" in text or "请看这张图片" in text or "请看这个文件" in text:
+            return True
+        if item.role == "user" and re.search(r"作业|这道题|这题|试卷|题目", text):
+            return True
+        if item.role == "assistant" and re.search(r"下一空|未完成|先只|代入定义|零向量|第一空", text):
+            return True
+    return False
+
+
+def _last_user_left_problem(history: list[ChatMessage]) -> bool:
+    for item in reversed(history):
+        if item.role != "user":
+            continue
+        text = normalize(content_to_text(item.content))
+        current = _request_text(text)
+        return bool(
+            _explicit_nonlearning_image(text)
+            or _matches(current, TOOL_HINTS)
+            or _CONVERT.search(current)
+        )
+    return False
+
+
+def _asks_to_reveal_remaining(message: str) -> bool:
+    current = _request_text(normalize(message))
+    if _NEGATION.search(current) and re.search(r"不要|别|不用|先不", current):
+        return False
+    return bool(_asks_directly(current) or _REVEAL_REMAINING.search(current))
+
+
+def _keep_problem_followup(
+    decision: GateDecision,
+    message: str,
+    history: list[ChatMessage],
+    images: list[str],
+) -> GateDecision:
+    """A remaining homework blank stays guided, even if the user asks to write it out."""
+    if _is_closing_turn(message) or _explicit_nonlearning_image(message):
+        return decision
+    if not (images or _history_has_problem(history)):
+        return decision
+    current = _request_text(normalize(message))
+    reveal = _asks_to_reveal_remaining(message)
+    if not reveal and _last_user_left_problem(history):
+        return decision
+    continues = bool(
+        reveal
+        or images
+        or re.search(r"空|逆元|下一|继续|这题|这道|怎么求|怎么算|代入", current)
+        or _matches(current, _FOLLOW_UP)
+    )
+    if not continues:
+        return decision
+    if decision.task_intent == "verification" and not reveal:
+        return decision
+    if decision.task_intent not in {"learning", "verification", "debugging"}:
+        decision.task_intent = "learning"
+    decision.is_learning_mode = True
+    decision.should_guide = True
+    if decision.learning_context == "absent":
+        decision.learning_context = "inferred"
+    if decision.knowledge_state == "confused":
+        decision.intervention_level = "L3"
+    elif reveal or decision.intervention_level in {"L0", "L1"}:
+        decision.intervention_level = "L2"
+    note = "A remaining problem blank stays guided. Asking to write it out does not release the answer."
+    if note not in decision.evidence:
+        decision.evidence.append(note)
+    if "remaining problem blank" not in decision.rationale:
+        decision.rationale = (
+            decision.rationale
+            + " The problem still has an unfinished blank, so this turn stays guided."
         ).strip()
     return decision
 
