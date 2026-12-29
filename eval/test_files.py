@@ -9,6 +9,7 @@ from unittest.mock import patch
 from io import BytesIO
 
 from PIL import Image, ImageDraw
+from pypdf import PdfReader
 from reportlab.pdfgen.canvas import Canvas
 
 from backend.files import (
@@ -92,6 +93,13 @@ class FileHelperTests(unittest.TestCase):
         self.assertIn("链式法则", transcript)
         pdf_bytes = render_summary_pdf("学习对话总结", "学习主题\n链式法则")
         self.assertTrue(pdf_bytes.startswith(b"%PDF"))
+        math_pdf = render_summary_pdf(
+            "学习对话总结",
+            "已讨论要点\n\\[\ny=-\\frac{5}{2}\n\\]",
+        )
+        self.assertTrue(math_pdf.startswith(b"%PDF"))
+        extracted = "\n".join((page.extract_text() or "") for page in PdfReader(BytesIO(math_pdf)).pages)
+        self.assertNotIn(r"\frac", extracted)
 
 
 class FileApiTests(unittest.TestCase):

@@ -24,15 +24,17 @@ body {
     var(--bg);
   color: var(--ink);
 }
-html, body { min-height: 100%; }
+html, body { height: 100%; overflow: hidden; }
+body { position: fixed; inset: 0; }
 .page {
   width: 100%;
   max-width: none;
-  min-height: 100vh;
+  height: 100%;
   margin: 0;
   padding: 16px 16px 20px;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .topbar, .toolbar, .layout { display: flex; gap: 16px; }
 .topbar { justify-content: space-between; align-items: center; }
@@ -62,15 +64,15 @@ select, textarea, button {
 select, button { padding: 8px 12px; }
 button { background: var(--accent); color: var(--accent-ink); border: 0; cursor: pointer; font-weight: 700; }
 button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-.workspace { display: flex; gap: 16px; align-items: stretch; flex: 1; min-height: 50vh; }
-.layout { align-items: stretch; flex: 1; min-height: 50vh; min-width: 0; }
+.workspace { display: flex; gap: 16px; align-items: stretch; flex: 1; min-height: 0; overflow: hidden; }
+.layout { align-items: stretch; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
 .panel { padding: 16px; }
 .history-panel {
   flex: 0 0 240px;
   width: 240px;
   display: flex;
   flex-direction: column;
-  min-height: 50vh;
+  min-height: 0;
   overflow: hidden;
 }
 .history-head {
@@ -130,18 +132,21 @@ button.ghost { background: transparent; color: var(--ink); border: 1px solid var
   max-width: 50%;
   display: flex;
   flex-direction: column;
-  min-height: 50vh;
+  min-height: 0;
+  overflow: hidden;
 }
 .side-panel {
   flex: 1 1 50%;
   width: 50%;
   max-width: 50%;
+  min-height: 0;
   overflow: auto;
 }
 .messages {
   flex: 1;
-  min-height: 42vh;
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -230,6 +235,11 @@ pre {
     max-width: 100%;
     flex-basis: auto;
   }
+  html, body, .page { height: auto; overflow: auto; }
+  body { position: static; inset: auto; }
+  .page { min-height: 100vh; }
+  .workspace, .layout { overflow: visible; }
   .history-panel { min-height: 180px; max-height: 240px; }
-  .chat-panel { min-height: 50vh; }
+  .chat-panel { height: 62vh; min-height: 360px; }
+  .side-panel { max-height: none; }
 }
