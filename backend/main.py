@@ -178,10 +178,20 @@ def chat(payload: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ModelClientError as exc:
         latency_ms = int((time.perf_counter() - started) * 1000)
+        event_logger.write(
+            {
+                "type": "chat_error",
+                "session_id": payload.session_id,
+                "mode": payload.mode,
+                "message": payload.message,
+                "error": str(exc),
+                "latency_ms": latency_ms,
+            }
+        )
         return ChatResponse(
             session_id=payload.session_id,
             mode=payload.mode,
-            reply="模型调用失败。请检查 API Key、Base URL 和网络，或先用 MOCK_MODE=true 演示。",
+            reply="模型调用失败。请稍后重试；如果连续失败，再检查 API Key、Base URL 和网络。",
             mock_mode=settings.mock_mode,
             gate_decision=decision,
             policy=policy,

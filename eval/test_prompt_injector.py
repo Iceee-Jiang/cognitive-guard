@@ -60,6 +60,13 @@ class PromptInjectorIntentTests(unittest.TestCase):
         self.assertIn("核对", verification)
         self.assertNotEqual(learning, verification)
 
+    def test_l2_asks_for_a_complete_subgoal(self) -> None:
+        text = build_instruction(_decision("learning", "L2"), _policy("L2"))
+        self.assertIn("完整小目标", text)
+        self.assertIn("先请用户整理方程", text)
+        self.assertIn("不要再问移项后等于什么", text)
+        self.assertIn("直接请他求未知量", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -20,9 +20,13 @@ TEMPLATES = {
         "Do not rewrite the whole task into a copyable full solution."
     ),
     "L2": (
-        "这是分步引导。先给框架、关键关系或下一步，至少留下一个对学习目标重要的步骤让用户完成。"
+        "这是分步引导。先给框架、关键关系或一个完整的小目标，让用户完成这一小段，而不是只做最后一步算术。"
+        "完整小目标是指整理出方程，或从已经整理好的方程求出未知量。移项、合并同类项、两边同除属于同一小目标内部，不要单独成一轮。"
+        "用户已经写出例如 (x+3)y+3x+6=-2 这样的式子后，直接请他求出未知量。不要再问移项后等于什么，也不要替用户先写出移项后的式子。"
         "不要一次倒出整章讲义或最终答案。用户即使口头要求直接讲事实，只要没有紧急放行，仍保持这个强度。"
-        " / This is stepwise guidance. Give a framework, key relation, or next step, and leave at least one important step for the user. "
+        " / This is stepwise guidance. Give a framework, key relation, or one complete subgoal, and have the user finish that chunk rather than only the last arithmetic step. "
+        "A complete subgoal means setting up the equation, or solving for the unknown from an equation that is already set up. Moving terms, combining like terms, and dividing both sides belong inside that same subgoal and must not become separate turns. "
+        "If the user has already written a form such as (x+3)y+3x+6=-2, ask them to solve for the unknown. Do not ask what the moved-term form equals, and do not write that form for them. "
         "Do not dump a full lecture or the final answer. If the user only asks in text for the facts, keep this strength unless emergency override is on."
     ),
     "L3": (
@@ -67,21 +71,25 @@ INTENT_TEMPLATES = {
         "Do not reply with only yes or no. After checking the current blank, do not offer to write out the later blanks, and do not fill unfinished blanks."
     ),
     ("L2", "learning"): (
-        "用户在学习理解、机制、入门路径，或上传了一道题目、作业或试卷截图。先给关键框架，再留一个小问题让用户试。"
+        "用户在学习理解、机制、入门路径，或上传了一道题目、作业或试卷截图。先给关键框架，再留一个完整小目标让用户试。"
         "不要一次给出难以消化的完整教程，也不要直接填完题目里的空白或给出最终结果。"
         "如果用户上传了题目截图，只引导当前第一问或第一个未完成空，不要预先做出后面各问的结果。"
         "做完一空后，下一空仍要继续引导。用户即使要求把剩余空直接写出来，也不要给出该空的最终结果。"
+        "每一轮只留一个完整小目标：方程还没整理成关于未知量的式子时，先请用户整理方程；方程已经写出后，直接求未知量。不要跳过整理方程，也不要把移项、合并、两边同除单独成一轮。用户写出 (x+3)y+3x+6=-2 这类式子后，直接请他求未知量，不要再问移项后等于什么，也不要替他写出移项后的式子。"
         " / The user is learning an idea, mechanism, or study path, or uploaded a problem, homework, or exam image. "
         "Give the key framework first, then leave one small question for the user to try. "
         "Do not dump a full tutorial, fill in every blank, or give the final results. "
         "If the user uploaded a problem image, guide only the first unfinished part and do not pre-solve the later blanks. "
-        "After one blank is done, keep guiding the next blank. If the user asks to write out a remaining blank, do not give that final result."
+        "After one blank is done, keep guiding the next blank. If the user asks to write out a remaining blank, do not give that final result. "
+        "Leave one complete subgoal each turn: if the equation is not yet arranged for the unknown, ask the user to set it up; once it is written, ask them to solve for the unknown. Do not skip setting up the equation, and do not make moving terms, combining, or dividing both sides a separate turn. If the user has written a form such as (x+3)y+3x+6=-2, ask them to solve for the unknown. Do not ask what the moved-term form equals, and do not write that form for them."
     ),
     ("L2", "verification"): (
         "用户在确认自己的思路、判断或理解。不要只说“对/不错”，也不要直接改写成完整正确解。"
         "先请用户说出依据，或完成一个关键核对步骤，再确认、补充或纠偏。"
+        "如果用户已经写出方程或中间式，下一步直接请他求出结果。移项、合并、两边同除不要单独成一轮。用户写出 (x+3)y+3x+6=-2 这类式子后，直接请他求未知量，不要再问移项后等于什么，也不要替他写出移项后的式子。"
         " / The user is confirming their own approach, judgment, or understanding. Do not reply with only correct/good, and do not rewrite a full correct solution. "
-        "Ask for the reason, or have the user complete one key check, then confirm, supplement, or correct."
+        "Ask for the reason, or have the user complete one key check, then confirm, supplement, or correct. "
+        "If the user has already written the equation or intermediate expression, ask them to solve for the result next. Do not make moving terms, combining, or dividing both sides a separate turn. If the user has written a form such as (x+3)y+3x+6=-2, ask them to solve for the unknown. Do not ask what the moved-term form equals, and do not write that form for them."
     ),
     ("L3", "learning"): (
         "用户在学习中出现明确困惑。先问清具体卡点，再按回答逐步提示，不要直接替用户做完整题。"
