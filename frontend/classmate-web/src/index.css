@@ -1,0 +1,209 @@
+@import 'tailwindcss';
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+
+@theme {
+  /* Latin glyphs resolve to Helvetica; CJK falls through to PingFang SC */
+  --font-sans: Helvetica, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  --font-display: Helvetica, 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --color-paper: rgb(250 244 240 / 0.6);
+  --color-surface: rgb(250 244 240 / 0.5);
+  --color-ink: #4a3437;
+  --color-muted: #8b7d80;
+  --color-faint: #b9aaa9;
+  --color-line: rgb(255 255 255 / 0.7);
+  --color-accent: #b17b7d;
+  /* Damped spring curve (~8% overshoot) for CSS-driven transitions */
+  --ease-spring: linear(0, 0.038, 0.133, 0.261, 0.403, 0.545, 0.676, 0.79, 0.884, 0.958, 1.013, 1.05, 1.072, 1.082, 1.083, 1.078, 1.069, 1.058, 1.046, 1.034, 1.024, 1.015, 1.007, 1.002, 0.998, 0.995, 0.994, 0.993, 0.993, 0.994, 1);
+  --color-l0: #8791a7;
+  --color-l1: #a8805f;
+  --color-l2: #b17b7d;
+  --color-l3: #704e52;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    /* One flat, warm, low-saturation ground: cream with a hint of apricot */
+    background: #f3ece6;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: 400;
+  }
+
+  /* Quiet scrollbars: no track, thin translucent thumb */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(74 52 55 / 0.14) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(74 52 55 / 0.12);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(74 52 55 / 0.24);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Barely-there grain for a matte, frosted finish */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.035;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+@layer components {
+  /*
+   * Soft-minimal acrylic: a matte, lightly frosted veil over the flat ground.
+   * No borders, no specular highlights; separation comes from a small lightness step
+   * and a wide, very faint shadow.
+   */
+  .glass {
+    background: rgb(253 250 247 / 0.58);
+    backdrop-filter: blur(24px) saturate(110%);
+    -webkit-backdrop-filter: blur(24px) saturate(110%);
+    border: 0;
+    box-shadow: 0 18px 40px -28px rgb(74 52 55 / 0.14);
+    transition:
+      background-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  .glass-soft,
+  .chip {
+    background: rgb(253 250 247 / 0.5);
+    backdrop-filter: blur(20px) saturate(110%);
+    -webkit-backdrop-filter: blur(20px) saturate(110%);
+    border: 0;
+    box-shadow: none;
+    transition: background-color 0.25s ease;
+  }
+
+  /* Cards on the welcome screen and the contribution summary */
+  .pocket {
+    background: rgb(253 250 247 / 0.55);
+    backdrop-filter: blur(22px) saturate(110%);
+    -webkit-backdrop-filter: blur(22px) saturate(110%);
+    border: 0;
+    box-shadow: 0 16px 36px -28px rgb(74 52 55 / 0.14);
+  }
+
+  /* Recessed track: a slightly darker tone, no bevel */
+  .neu-inset {
+    background: rgb(74 52 55 / 0.05);
+    border: 0;
+    box-shadow: none;
+  }
+
+  button.glass:hover:not(:disabled),
+  button.glass-soft:hover:not(:disabled),
+  button.chip:hover:not(:disabled) {
+    background-color: rgb(253 250 247 / 0.75);
+  }
+  button.glass:active:not(:disabled),
+  button.glass-soft:active:not(:disabled),
+  button.chip:active:not(:disabled) {
+    background-color: rgb(246 239 234 / 0.9);
+  }
+
+  /* Deep mauve accent surface, used sparingly (brand mark) */
+  .glass-dark {
+    background: #8a6266;
+    color: #fbf3ec;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Thin, quiet line icons throughout */
+  svg.lucide {
+    stroke-width: 1.5px;
+  }
+
+  .spectrum {
+    background: linear-gradient(90deg, #9da8b5 0%, #f9e6d7 50%, #b17b7d 100%);
+  }
+
+  /* Saturated accents — reserved for small data visuals only */
+  .grad-violet { background-image: linear-gradient(90deg, #d0bab5, #b17b7d); }
+  .grad-sunset { background-image: linear-gradient(90deg, #b17b7d, #704e52); }
+  .grad-aqua { background-image: linear-gradient(90deg, #9da8b5, #8791a7); }
+  .grad-blue { background-image: linear-gradient(90deg, #e8cdb5, #a8805f); }
+  .grad-text { background-clip: text; -webkit-background-clip: text; color: transparent; }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  .rich-text h1,
+  .rich-text h2,
+  .rich-text h3,
+  .rich-text h4 {
+    margin: 0.9em 0 0.4em;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .rich-text h1 { font-size: 1.25em; }
+  .rich-text h2 { font-size: 1.15em; }
+  .rich-text h3 { font-size: 1.05em; }
+  .rich-text p { margin: 0.45em 0; }
+  .rich-text ul,
+  .rich-text ol { margin: 0.4em 0 0.4em 1.2em; }
+  .rich-text li { margin: 0.2em 0; }
+  .rich-text strong { font-weight: 650; }
+  .rich-text code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: rgb(74 52 55 / 0.06);
+    border-radius: 6px;
+    padding: 0.1em 0.35em;
+  }
+  .rich-text pre {
+    overflow-x: auto;
+    margin: 0.7em 0;
+    padding: 0.8em 1em;
+    border-radius: 12px;
+    background: rgb(74 52 55 / 0.06);
+  }
+  .rich-text pre code {
+    background: transparent;
+    padding: 0;
+  }
+  .rich-text .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

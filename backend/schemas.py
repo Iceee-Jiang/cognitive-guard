@@ -96,6 +96,7 @@ class ChatResponse(BaseModel):
     resolved_message: str | None = None
     files: list[ReturnedFile] = Field(default_factory=list)
     input_images: list[str] = Field(default_factory=list)
+    knowledge_trace: list[dict[str, str]] | None = None
 
 
 class HealthResponse(BaseModel):

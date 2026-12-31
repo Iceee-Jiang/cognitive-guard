@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.config import get_settings
@@ -36,6 +36,7 @@ from backend.multimodal import (
     is_image_generation_request,
     validate_images,
 )
+from backend.knowledge_trace import build_knowledge_trace
 from backend.policy_engine import apply_policy
 from backend.prompt_injector import build_instruction, inject_messages
 from backend.schemas import (
@@ -62,8 +63,11 @@ app.add_middleware(
 )
 
 FRONTEND_DIR = Path(settings.frontend_dir)
+CLASSMATE_DIST = Path(settings.root_dir) / "frontend" / "classmate-web" / "dist"
 if FRONTEND_DIR.exists():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+if CLASSMATE_DIST.exists():
+    app.mount("/v2", StaticFiles(directory=CLASSMATE_DIST, html=True), name="classmate")
 
 
 @app.get("/", response_model=None)
@@ -72,6 +76,13 @@ def index():
     if not index_file.exists():
         raise HTTPException(status_code=404, detail="Frontend is not built yet.")
     return FileResponse(index_file)
+
+
+@app.get("/v2", response_model=None)
+def classmate_index():
+    if not CLASSMATE_DIST.exists():
+        raise HTTPException(status_code=503, detail="同学界面还没有构建。")
+    return RedirectResponse(url="/v2/")
 
 
 @app.get("/api/v1/health", response_model=HealthResponse)
@@ -120,6 +131,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
     resolved_message = payload.message
     returned_files: list[dict] = []
     images: list[str] = []
+    knowledge_trace: list[dict[str, str]] | None = None
 
     try:
         files = validate_files([item.model_dump() for item in payload.files])
@@ -157,6 +169,14 @@ def chat(payload: ChatRequest) -> ChatResponse:
                 policy.intervention_level,
                 images,
                 payload.message,
+            )
+            knowledge_trace = build_knowledge_trace(
+                settings,
+                client,
+                history,
+                resolved_message,
+                reply,
+                decision,
             )
             model_name = "mock-guard" if settings.mock_mode else _reply_model(payload.message)
             returned_files = _reply_files(
@@ -215,6 +235,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
         resolved_message=resolved_message,
         files=returned_files,
         input_images=images,
+        knowledge_trace=knowledge_trace,
     )
     event_logger.write(
         {

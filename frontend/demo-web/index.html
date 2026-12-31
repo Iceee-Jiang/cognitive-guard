@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cognitive Guard Demo</title>
     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="/static/styles.css?v=scroll2" />
+    <link rel="stylesheet" href="/static/styles.css?v=graph2" />
   </head>
   <body>
     <div class="page">
@@ -38,6 +38,7 @@
         </label>
         <button id="summary-btn" type="button" class="ghost">生成学习总结 PDF</button>
         <button id="reset-btn" type="button" class="ghost">清空对话</button>
+        <a class="ghost" href="/v2/" style="padding:8px 12px;border-radius:12px;border:1px solid var(--line);text-decoration:none;color:var(--ink);">同学界面</a>
       </section>
 
       <div class="workspace">
@@ -91,6 +92,15 @@
           <p id="rationale" class="muted">发送一条消息后，这里会显示 Gate Agent 的结构化结果。</p>
           <h3>Gate JSON</h3>
           <pre id="gate-json">{}</pre>
+          <h3>本对话知识图谱</h3>
+          <p class="muted graph-hint">按出现顺序连接本对话里已掌握或待加强的知识点。</p>
+          <div class="graph-legend">
+            <span class="graph-chip mastered">已掌握</span>
+            <span class="graph-chip needs_support">待加强</span>
+          </div>
+          <div id="knowledge-graph" class="knowledge-graph">
+            <p class="graph-empty">开始学习对话后，这里会按时间显示掌握和待加强的知识点。</p>
+          </div>
         </aside>
       </main>
       </div>
@@ -99,6 +109,6 @@
     <script src="/static/vendor/purify.min.js"></script>
     <script src="/static/vendor/katex/katex.min.js"></script>
     <script src="/static/vendor/katex/contrib/auto-render.min.js"></script>
-    <script src="/static/app.js?v=history2"></script>
+    <script src="/static/app.js?v=graph2"></script>
   </body>
 </html>

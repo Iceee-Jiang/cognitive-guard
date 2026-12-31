@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
 
 from backend.config import Settings
 from backend.multimodal import message_to_markdown
+
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+MAX_ATTEMPTS = 3
 
 
 class ModelClientError(RuntimeError):
@@ -77,13 +81,29 @@ class ModelClient:
             "Content-Type": "application/json",
         }
         url = f"{self.settings.base_url}{path}"
-        try:
-            with httpx.Client(timeout=self.settings.timeout) as client:
-                response = client.post(url, headers=headers, json=payload)
-                response.raise_for_status()
-                data = response.json()
-        except httpx.HTTPError as exc:
-            raise ModelClientError(f"Model request failed: {exc}") from exc
-        if not isinstance(data, dict):
-            raise ModelClientError("Unexpected model response.")
-        return data
+        last_error: Exception | None = None
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                with httpx.Client(timeout=self.settings.timeout) as client:
+                    response = client.post(url, headers=headers, json=payload)
+                    response.raise_for_status()
+                    data = response.json()
+                if not isinstance(data, dict):
+                    raise ModelClientError("Unexpected model response.")
+                return data
+            except ModelClientError:
+                raise
+            except httpx.HTTPError as exc:
+                last_error = exc
+                if attempt >= MAX_ATTEMPTS or not _is_retryable(exc):
+                    raise ModelClientError(f"Model request failed: {exc}") from exc
+                time.sleep(0.6 * attempt)
+        raise ModelClientError(f"Model request failed: {last_error}")
+
+
+def _is_retryable(exc: httpx.HTTPError) -> bool:
+    if isinstance(exc, httpx.TimeoutException):
+        return False
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in RETRYABLE_STATUS
+    return isinstance(exc, httpx.TransportError)

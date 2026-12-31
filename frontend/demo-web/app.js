@@ -19,6 +19,7 @@ const displayMessages = [];
 let sessionId = `web-${Date.now()}`;
 let currentConversationId = `conv-${Date.now()}`;
 let lastDecisionView = { mode: "guard" };
+let knowledgeTrace = [];
 let requestSerial = 0;
 const pendingImages = [];
 const pendingFiles = [];
@@ -188,11 +189,23 @@ function saveStore(store) {
   }
 }
 
-function snapshotConversation() {
+function conversationCreatedAt(conversation) {
+  if (conversation && conversation.createdAt) return conversation.createdAt;
+  const match = /^conv-(\d+)$/.exec((conversation && conversation.id) || "");
+  if (match) return Number(match[1]);
+  return (conversation && conversation.updatedAt) || 0;
+}
+
+function sortedConversations(conversations) {
+  return [...conversations].sort((left, right) => conversationCreatedAt(right) - conversationCreatedAt(left));
+}
+
+function snapshotConversation(existing) {
   return {
     id: currentConversationId,
     sessionId,
     title: conversationTitle(displayMessages),
+    createdAt: (existing && existing.createdAt) || conversationCreatedAt({ id: currentConversationId }) || Date.now(),
     updatedAt: Date.now(),
     messages: displayMessages.map((item) => ({
       role: item.role,
@@ -202,6 +215,7 @@ function snapshotConversation() {
     })),
     history: history.map((item) => ({ ...item })),
     lastDecisionView,
+    knowledgeTrace: knowledgeTrace.map((item) => ({ ...item })),
   };
 }
 
@@ -215,11 +229,12 @@ function persistCurrentConversation() {
     return;
   }
   const store = loadStore();
-  const snapshot = snapshotConversation();
-  store.conversations = [
+  const existing = store.conversations.find((item) => item.id === currentConversationId);
+  const snapshot = snapshotConversation(existing);
+  store.conversations = sortedConversations([
     snapshot,
     ...store.conversations.filter((item) => item.id !== currentConversationId),
-  ].slice(0, MAX_CONVERSATIONS);
+  ]).slice(0, MAX_CONVERSATIONS);
   store.activeId = currentConversationId;
   saveStore(store);
   renderHistoryList();
@@ -239,7 +254,9 @@ function clearVisibleChat() {
   messagesEl.innerHTML = "";
   resetComposer();
   lastDecisionView = { mode: modeEl.value };
+  knowledgeTrace = [];
   renderDecision(lastDecisionView);
+  renderKnowledgeGraph();
 }
 
 function startNewConversation() {
@@ -268,7 +285,9 @@ function restoreConversation(conversation) {
     addBubble(item.role, item.text, item.images || [], item.files || [], { record: true });
   });
   lastDecisionView = conversation.lastDecisionView || { mode: modeEl.value };
+  knowledgeTrace = Array.isArray(conversation.knowledgeTrace) ? conversation.knowledgeTrace.map((item) => ({ ...item })) : [];
   renderDecision(lastDecisionView);
+  renderKnowledgeGraph();
   const store = loadStore();
   store.activeId = currentConversationId;
   saveStore(store);
@@ -299,7 +318,7 @@ function renderHistoryList() {
     historyListEl.appendChild(empty);
     return;
   }
-  store.conversations.forEach((conversation) => {
+  sortedConversations(store.conversations).forEach((conversation) => {
     const item = document.createElement("div");
     item.className = `history-item${conversation.id === currentConversationId ? " active" : ""}`;
     const open = document.createElement("button");
@@ -312,7 +331,7 @@ function renderHistoryList() {
     const title = document.createElement("strong");
     title.textContent = conversation.title || "未命名对话";
     const meta = document.createElement("span");
-    meta.textContent = formatTime(conversation.updatedAt || Date.now());
+    meta.textContent = formatTime(conversationCreatedAt(conversation) || Date.now());
     open.appendChild(title);
     open.appendChild(meta);
     open.addEventListener("click", () => restoreConversation(conversation));
@@ -341,7 +360,9 @@ function bootConversations() {
       addBubble(item.role, item.text, item.images || [], item.files || [], { record: true });
     });
     lastDecisionView = active.lastDecisionView || { mode: modeEl.value };
+    knowledgeTrace = Array.isArray(active.knowledgeTrace) ? active.knowledgeTrace.map((item) => ({ ...item })) : [];
     renderDecision(lastDecisionView);
+    renderKnowledgeGraph();
   }
   renderHistoryList();
 }
@@ -380,6 +401,40 @@ function renderDecision(data) {
   document.getElementById("fact-knowledge").textContent = gate.knowledge_state;
   document.getElementById("rationale").textContent = policy.policy_reason || gate.rationale;
   document.getElementById("gate-json").textContent = JSON.stringify(gate, null, 2);
+}
+
+function renderKnowledgeGraph() {
+  const root = document.getElementById("knowledge-graph");
+  root.innerHTML = "";
+  if (!knowledgeTrace.length) {
+    const empty = document.createElement("p");
+    empty.className = "graph-empty";
+    empty.textContent = "开始学习对话后，这里会按时间显示掌握和待加强的知识点。";
+    root.appendChild(empty);
+    return;
+  }
+  knowledgeTrace.forEach((node, index) => {
+    const item = document.createElement("div");
+    item.className = `graph-node ${node.status === "mastered" ? "mastered" : "needs_support"}`;
+    const dot = document.createElement("span");
+    dot.className = "graph-dot";
+    const body = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = node.label || "知识点";
+    const meta = document.createElement("span");
+    meta.textContent = node.status === "mastered" ? "已掌握" : "待加强";
+    body.appendChild(title);
+    body.appendChild(meta);
+    item.appendChild(dot);
+    item.appendChild(body);
+    root.appendChild(item);
+    if (index < knowledgeTrace.length - 1) {
+      const arrow = document.createElement("div");
+      arrow.className = "graph-arrow";
+      arrow.textContent = "↓";
+      root.appendChild(arrow);
+    }
+  });
 }
 
 function renderImagePreview() {
@@ -553,7 +608,11 @@ formEl.addEventListener("submit", async (event) => {
       data.files || []
     );
     lastDecisionView = data;
+    if (Array.isArray(data.knowledge_trace) && data.knowledge_trace.length) {
+      knowledgeTrace = data.knowledge_trace.map((item) => ({ ...item }));
+    }
     renderDecision(data);
+    renderKnowledgeGraph();
     const historyText = data.resolved_message || message || fallbackText;
     const historyImages = data.input_images && data.input_images.length ? data.input_images : images;
     history.push({ role: "user", content: buildUserContent(historyText, historyImages) });
